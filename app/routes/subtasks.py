@@ -23,6 +23,7 @@ from core.github_client import (
     get_pr_state,
     reopen_pr,
 )
+from core.input_drafts import DraftKind, delete_draft
 from core.issue_mr_creation import CREATION_ERRORS, create_mr
 from core.job_queue import ExecutionJobStatus
 from core.lifecycle import LifecycleState
@@ -270,6 +271,8 @@ def execute_subtask(subtask_id: int, payload: ExecuteSubtaskRequest | None = Non
 
         if payload is not None and payload.instruction:
             subtask.instruction = payload.instruction
+            # 入力中の内容を送ったため、他の端末に古い下書きを残さない
+            delete_draft(session, DraftKind.MR, subtask_id)
 
         job = ExecutionJob(subtask_id=subtask_id, status=ExecutionJobStatus.QUEUED)
         session.add(job)

@@ -34,6 +34,7 @@ from core.cli_attachments import build_cli_prompt, list_cli_attachments, resolve
 from core.cli_created_mrs import list_created_mrs
 from core.cli_tower_tools import TOWER_SERVER_NAME, build_tower_server
 from core.db import SessionLocal
+from core.input_drafts import DraftKind, delete_draft
 from core.models import CliMessage, CliSession, Project
 from core.rate_limits import record_rate_limit
 from core.repo_items import (
@@ -283,6 +284,7 @@ def _claim_turn(
 
     応答中・Closeの対話には発言させない。
     添付ファイルは発言と一緒に記録する。
+    発言を受け付けたら、入力中の内容（下書き）を消す。
     """
     with session_factory() as session:
         cli_session = get_item_or_raise(session, CliSession, cli_session_id)
@@ -291,6 +293,7 @@ def _claim_turn(
             raise CliSessionBusy("Claudeの応答中です")
         cli_session.status = CliSessionStatus.RUNNING
         _add_message(session, cli_session_id, CliMessageRole.USER, text, attachments)
+        delete_draft(session, DraftKind.CLI, cli_session_id)
         session.commit()
         project = session.get(Project, cli_session.project_id)
         return {
