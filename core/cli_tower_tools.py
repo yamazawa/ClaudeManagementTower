@@ -6,11 +6,13 @@ Issue・MRの作成を、管理塔の画面・アイデアマンと共通の作�
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
 from claude_agent_sdk.types import McpSdkServerConfig
 from sqlalchemy.orm import sessionmaker
 
+from core.cli_created_mrs import record_created_mr
 from core.db import SessionLocal
 from core.github_client import get_issue
 from core.issue_mr_creation import (
@@ -83,7 +85,15 @@ def run_create_issue(project_id: int, args: dict, session_factory: sessionmaker 
     return _issue_line(create_issue(project, args["title"], args.get("body", "")))
 
 
-def run_create_issue_with_mr(project_id: int, args: dict, session_factory: sessionmaker = SessionLocal) -> str:
+def _record_for_dialog(mr: dict | None, cli_session_id: int | None, session_factory: sessionmaker) -> None:
+    """対話の中で作成したMRを、対話の画面のリンク用に記録する"""
+    if mr is not None and cli_session_id is not None:
+        record_created_mr(cli_session_id, mr["id"], session_factory)
+
+
+def run_create_issue_with_mr(
+    project_id: int, args: dict, session_factory: sessionmaker = SessionLocal, cli_session_id: int | None = None
+) -> str:
     """IssueとMRを作成する
 
     MR作成のみ失敗した場合も、作成したIssueを伝える。
@@ -92,11 +102,14 @@ def run_create_issue_with_mr(project_id: int, args: dict, session_factory: sessi
     created = create_issue_with_mr(
         project, args["title"], args.get("body", ""), args.get("instruction", ""), session_factory=session_factory
     )
+    _record_for_dialog(created["mr"], cli_session_id, session_factory)
     mr_line = _mr_line(created["mr"]) if created["mr"] else MR_FAILED_MESSAGE.format(reason=created["mr_error"])
     return f"{_issue_line(created['issue'])}\n{mr_line}"
 
 
-def run_create_mr(project_id: int, args: dict, session_factory: sessionmaker = SessionLocal) -> str:
+def run_create_mr(
+    project_id: int, args: dict, session_factory: sessionmaker = SessionLocal, cli_session_id: int | None = None
+) -> str:
     """オープンなIssueにMRを作成する
 
     クローズ済みのIssueにはMRを紐づけない。
@@ -113,6 +126,7 @@ def run_create_mr(project_id: int, args: dict, session_factory: sessionmaker = S
         issue_title=issue["title"],
         session_factory=session_factory,
     )
+    _record_for_dialog(mr, cli_session_id, session_factory)
     return _mr_line(mr)
 
 
@@ -128,8 +142,13 @@ async def _call(runner: Callable[[int, dict], str], project_id: int, args: dict)
     return {"content": [{"type": "text", "text": text}]}
 
 
-def build_tower_server(project_id: int) -> McpSdkServerConfig:
-    """対話中のリポジトリに紐づけた管理塔ツールのMCPサーバー"""
+def build_tower_server(project_id: int, cli_session_id: int | None = None) -> McpSdkServerConfig:
+    """対話中のリポジトリに紐づけた管理塔ツールのMCPサーバー
+
+    作成したMRは、cli_session_idの対話に紐づけて記録する。
+    """
+    run_issue_with_mr = partial(run_create_issue_with_mr, cli_session_id=cli_session_id)
+    run_mr = partial(run_create_mr, cli_session_id=cli_session_id)
 
     @tool("create_issue", "管理塔の作成処理でIssueのみを作成する。", ISSUE_SCHEMA)
     async def create_issue_tool(args: dict) -> dict:
@@ -141,7 +160,7 @@ def build_tower_server(project_id: int) -> McpSdkServerConfig:
         ISSUE_WITH_MR_SCHEMA,
     )
     async def create_issue_with_mr_tool(args: dict) -> dict:
-        return await _call(run_create_issue_with_mr, project_id, args)
+        return await _call(run_issue_with_mr, project_id, args)
 
     @tool(
         "create_mr",
@@ -149,7 +168,7 @@ def build_tower_server(project_id: int) -> McpSdkServerConfig:
         MR_SCHEMA,
     )
     async def create_mr_tool(args: dict) -> dict:
-        return await _call(run_create_mr, project_id, args)
+        return await _call(run_mr, project_id, args)
 
     return create_sdk_mcp_server(
         name=TOWER_SERVER_NAME,

@@ -18,8 +18,9 @@ from core import cli_permission_requests
 from core import cli_session
 from core.attachments import AttachmentError
 from core.cli_session import CliMessageRole, CliSessionStatus
+from core.cli_created_mrs import record_created_mr
 from core.db import init_db, make_engine
-from core.models import CliSession, Project
+from core.models import CliSession, Project, Subtask
 from core.repo_items import ItemState, RepoItemClosed, RepoItemInvalid, RepoItemNotFound
 
 
@@ -134,6 +135,44 @@ def test_run_claude_for_dialog_passes_dialog_denied_tools_and_ask_user(monkeypat
     assert list(captured["mcp_servers"]) == [cli_session.TOWER_SERVER_NAME]
 
 
+def test_run_claude_for_dialog_binds_tower_tools_to_dialog(monkeypatch):
+    built = []
+
+    async def fake_run_claude(prompt, worktree, **kwargs):
+        return "s", "done"
+
+    monkeypatch.setattr(cli_session, "run_claude", fake_run_claude)
+    monkeypatch.setattr(cli_session, "build_tower_server", lambda *args: built.append(args) or {})
+    target = {"cli_session_id": 5, "project_id": 1, "repo_path": "repo", "resume": None}
+    asyncio.run(cli_session._run_claude_for_dialog("hi", target, None, None))
+    assert built == [(1, 5)]
+
+
+def test_get_session_returns_created_mrs_in_created_order(session_factory):
+    session_id = cli_session.create_session(1, "調査", session_factory=session_factory)["id"]
+    other_id = cli_session.create_session(1, "別件", session_factory=session_factory)["id"]
+    with session_factory() as session:
+        session.add_all(
+            [
+                Subtask(id=10, project_id=1, github_issue_number=7, title="題名ー①", instruction="",
+                        branch_name="b1", github_pr_number=21, lifecycle_state="draft"),
+                Subtask(id=11, project_id=1, github_issue_number=8, title="別ー①", instruction="",
+                        branch_name="b2", github_pr_number=22, lifecycle_state="draft"),
+            ]
+        )
+        session.commit()
+    record_created_mr(session_id, 11, session_factory)
+    record_created_mr(other_id, 10, session_factory)
+    record_created_mr(session_id, 10, session_factory)
+
+    state = cli_session.get_session(session_id, session_factory=session_factory)
+
+    assert state["created_mrs"] == [
+        {"id": 11, "title": "別ー①", "github_issue_number": 8, "github_pr_number": 22},
+        {"id": 10, "title": "題名ー①", "github_issue_number": 7, "github_pr_number": 21},
+    ]
+
+
 def test_create_session_rejects_unknown_project(session_factory):
     with pytest.raises(RepoItemNotFound):
         cli_session.create_session(99, "調査", session_factory=session_factory)
@@ -188,7 +227,7 @@ def _claim(session_factory, text="こんにちは"):
 def test_claim_turn_records_user_message_and_rejects_while_running(session_factory):
     session_id, target = _claim(session_factory)
 
-    assert target == {"project_id": 1, "repo_path": "C:/repo", "resume": None}
+    assert target == {"cli_session_id": session_id, "project_id": 1, "repo_path": "C:/repo", "resume": None}
     state = cli_session.get_session(session_id, session_factory=session_factory)
     assert state["status"] == CliSessionStatus.RUNNING
     assert [(m["role"], m["content"]) for m in state["messages"]] == [(CliMessageRole.USER, "こんにちは")]
