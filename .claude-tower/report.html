@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#275 CLIとMRの添付UIの共通化・クリップボード貼付ー①</title>
+<title>実行レポート：#281 CLIの機能強化ー①</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
@@ -13,90 +13,69 @@ ol li, ul li { margin-bottom: 2px; }
 </style>
 </head>
 <body>
-<h1>実行レポート：CLIとMRの添付UIの共通化・クリップボード貼付</h1>
+<h1>実行レポート：CLIで作成したMRへのリンク表示</h1>
 
 <h2>1. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#275 CLIとMRの添付UIを共通化し、クリップボードの画像を貼付できるようにする</td></tr>
-<tr><th>サブタスク</th><td>CLIとMRの添付UIを共通化し、クリップボードの画像を貼付できるようにするー①</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-b76d0315-subtask-1</code>（push済み・PRは未作成）</td></tr>
+<tr><th>Issue</th><td>#281 CLIの機能強化</td></tr>
+<tr><th>サブタスク</th><td>CLIの機能強化ー①（PR #282）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-192c167f-subtask-1</code></td></tr>
+<tr><th>指示</th><td>CLIの中でIssue＋MRを作成した場合、作成したMRへのリンクの一覧を表示する。<br>リンクを押すとタブがIssueになり、そのMRを選択して実装内容にジャンプする。</td></tr>
 </table>
 
 <h2>2. 実装結果の要約</h2>
-<p class="ok">成功（画面での動作確認は未実施で、人間による確認待ち）</p>
+<p class="ok">成功（ブラウザでの動作確認は未実施。人間による確認待ち）</p>
 <ul>
-<li><code>attachment.js</code>をAPIのURLと要素IDを引数で受け取る共通部品にし、MR内容とCLIタブの両方で使うようにした。</li>
-<li>CLIタブにも「ファイル添付」「画像添付」ボタン、お絵かきダイアログ、サムネイル付きの一覧の表を出すようにした。</li>
-<li>「クリップボードから貼付」ボタンを追加した。クリップボードに画像がある時だけ表示し、判定できない環境では常に表示する。</li>
-<li>入力欄にCtrl+Vで貼り付けた画像は、MR・CLIの両方でお絵かきダイアログを通してから添付する。</li>
-<li>CLIの添付一覧は送信済み・未送信を色で分けて表示し、コンボボックスで絞り込めるようにした（既定は未送信）。送信済みの添付は削除できない。</li>
-<li>CLIの添付一覧の取得API（送信済みかどうか付き）を追加し、送信済みの添付を削除するAPIは409で拒否するようにした。</li>
+<li>CLIの対話の中で管理塔ツールがMRを作成したら、その対話に紐づけてDBに記録するようにした。</li>
+<li>対話の取得API（<code>GET /api/cli-sessions/{id}</code>）が、作成したMRの一覧<code>created_mrs</code>を返すようにした。</li>
+<li>CLIの画面で、発言一覧の上に「この対話で作成したMR」としてリンクボタンを並べるようにした。</li>
+<li>ボタンを押すとタブをIssueに切り替え、対象のIssueとMRを選択してMR内容を表示する。指示内容の入力欄にフォーカスし、ページ下端までスクロールする。</li>
 </ul>
 
 <h2>3. 実施した変更</h2>
 <table>
 <tr><th>コミット</th><th>内容</th></tr>
-<tr><td><code>81f85f1</code> [UI共通化]</td><td>添付の共通部品にまとめた。CLIの添付一覧API <code>GET /api/cli-sessions/{id}/attachments</code> を追加した。CLIは未送信の添付だけを表示する。</td></tr>
-<tr><td><code>d58ce5b</code> [クリップボード貼付]</td><td>貼付ボタンと表示の判定（画面表示時・ウィンドウのフォーカス時・タブの再表示時）を追加した。Ctrl+Vで貼り付けた画像はお絵かきダイアログを通すようにした。MRの指示入力欄でも貼り付けを受け付ける。</td></tr>
-<tr><td><code>6c27fe6</code> [CLIの送信済み表示]</td><td>色分けと絞り込みのコンボボックスを追加した。送信済みの添付は削除ボタンを無効にし、APIでも409で拒否する。</td></tr>
-<tr><td><code>7fe41a9</code> [UI共通化]</td><td>使っていないonChange引数を削除した。</td></tr>
+<tr><td><code>797fa5f</code> [作成MRリンク]</td><td>CLIの対話で作成したMRを記録して、取得APIで返す。</td></tr>
+<tr><td><code>bb41ccb</code> [作成MRリンク]</td><td>CLIの画面に作成したMRのリンク一覧を表示し、押下でIssueタブのMRを開く。</td></tr>
 </table>
 <h3>主な変更ファイル</h3>
 <table>
 <tr><th>ファイル</th><th>変更</th></tr>
-<tr><td><code>app/static/attachment.js</code></td><td>共通部品にした。<code>attachmentElementIds</code>、<code>renderAttachmentFormHtml</code>、<code>setupAttachmentForm</code>を追加。クリップボードの判定と貼付の処理もここに置いた。文言は<code>ATTACHMENT_MESSAGES</code>にまとめた。</td></tr>
-<tr><td><code>app/static/subtask_view.js</code></td><td>MR内容で共通部品を使うようにした。添付ボタンの無効化は、画面全体の<code>.attach-button</code>ではなくMRの部品だけを対象にした。</td></tr>
-<tr><td><code>app/static/cli_view.js</code></td><td>CLI独自の添付処理（送信前の添付欄・貼り付け・アップロード・取り消し）を削除し、共通部品を使うようにした。絞り込みの定義と文言を追加した。</td></tr>
-<tr><td><code>app/static/style.css</code></td><td>送信済み・未送信の色を変数（<code>--cli-attachment-*</code>）に追加した。添付のボタン列が狭い画面で折り返すようにした。使わなくなった<code>.cli-attachment-remove</code>を削除した。</td></tr>
-<tr><td><code>app/static/index.html</code></td><td>トップレベルで共通部品の関数を使うため、<code>attachment.js</code>を<code>common.js</code>の直後に読み込むよう変更した。</td></tr>
-<tr><td><code>app/routes/cli.py</code> / <code>app/routes/error_messages.py</code></td><td>添付一覧のAPIを追加し、送信済みの添付は削除時に409を返すようにした。</td></tr>
-<tr><td><code>core/cli_session.py</code> / <code>core/cli_attachments.py</code></td><td><code>list_session_attachments</code>、<code>is_attachment_sent</code>、<code>list_cli_attachments</code>を追加した。送信済みかどうかは、利用者の発言に付いた添付IDで判定する。</td></tr>
-<tr><td><code>tests/test_cli_session.py</code> / <code>tests/test_cli_routes.py</code> / <code>tests/test_cli_attachments.py</code></td><td>上記のテストを追加した。</td></tr>
+<tr><td><code>core/models.py</code></td><td><code>CliCreatedMr</code>テーブル（<code>cli_created_mrs</code>：対話ID・MRのID・作成日時）を追加した。</td></tr>
+<tr><td><code>core/cli_created_mrs.py</code>（新規）</td><td>記録の<code>record_created_mr</code>と、作成順の一覧を返す<code>list_created_mrs</code>を追加した。</td></tr>
+<tr><td><code>core/cli_tower_tools.py</code></td><td><code>build_tower_server</code>が対話IDを受け取るようにした。<code>create_issue_with_mr</code>・<code>create_mr</code>ツールの成功時にMRを記録する。</td></tr>
+<tr><td><code>core/cli_session.py</code></td><td>Claude実行時に対話IDを管理塔ツールへ渡すようにした。<code>get_session</code>が<code>created_mrs</code>を返すようにした。</td></tr>
+<tr><td><code>app/static/cli_view.js</code></td><td>リンク一覧の描画（内容が変わった時のみ）と、Issueタブへの移動処理<code>openCliCreatedMr</code>を追加した。</td></tr>
+<tr><td><code>app/static/style.css</code></td><td>リンク一覧のスタイルを追加した。</td></tr>
+<tr><td><code>tests/test_cli_tower_tools.py</code> / <code>tests/test_cli_session.py</code></td><td>記録・非記録の条件、対話IDの受け渡し、<code>created_mrs</code>の返却のテストを追加・更新した。</td></tr>
 </table>
 
 <h2>4. 自律判断した事項</h2>
 <table>
 <tr><th>判断</th><th>理由・前提</th></tr>
-<tr><td>クリップボードは、読み取りの許可が<code>granted</code>の時だけ<code>navigator.clipboard.read()</code>で自動判定する。<code>prompt</code>・<code>denied</code>・未対応のブラウザでは、判定できないものとしてボタンを常に表示する。</td><td>画面を表示しただけで許可ダイアログが出るのを避けるため。ボタンを押すと<code>read()</code>が呼ばれ、許可を求めるダイアログが出る。許可すれば次の判定から自動になる。Firefox・Safariは許可の照会に対応していないため、ボタンは常に表示される。</td></tr>
-<tr><td>画面にフォーカスが無く読み取れない時は、前回の判定を保つ。</td><td>タブの再表示の直後はフォーカスが無く、<code>read()</code>が失敗する場合があるため。続いて来るフォーカスのイベントで判定し直す。</td></tr>
-<tr><td>Ctrl+Vで貼り付けたファイルのうち、画像はお絵かきダイアログを通し、画像以外はそのまま添付する。</td><td>エクスプローラーでコピーしたファイルの貼り付けは、元のCLIでも受け付けていたため。</td></tr>
-<tr><td>CLIの送信時は、画面の絞り込みに関係なく「未送信のすべての添付」を発言に付ける。</td><td>従来の「送信前の添付」と同じ扱い。今回は再読み込み後もサーバーから未送信の添付を取得するため、送信し忘れた添付も次の発言に付く。</td></tr>
-<tr><td>送信済みの添付の削除は、画面に加えてAPIでも拒否する（409）。</td><td>発言からの参照を残すため。Issueの「削除できないようにする」をサーバー側でも守る。</td></tr>
-<tr><td>APIを追加したコミットは「UI共通化」に含め、CLIは送信済みを隠して表示するところから始めた。</td><td>CLIが共通部品を使うには、サーバーの一覧取得が必要なため。3つ目のコミットで、送信済みの表示と絞り込みに広げた。</td></tr>
-<tr><td>MRの要素IDを<code>attach-*</code>から<code>mr-attach-*</code>に、CLIは<code>cli-attach-*</code>に変えた。</td><td>2つの部品が同時にDOMにあってもIDが重ならないようにするため。参照元は変更したファイルだけ。</td></tr>
-<tr><td>スマホの画像添付は、従来の<code>accept="image/*"</code>のままにした（<code>capture</code>は付けない）。</td><td><code>capture</code>を付けるとカメラが起動し、写真の選択画面が開かないため。</td></tr>
-<tr><td>添付のアップロード中は、CLIでもMRと同じく「更新中…」を表示する。</td><td>MRの処理をそのまま共通にしたため。</td></tr>
+<tr><td>記録先は<code>subtasks</code>への列追加ではなく、新しいテーブル<code>cli_created_mrs</code>にした。</td><td>MR本体にCLI固有の情報を持たせないため。新規テーブルは<code>create_all</code>で作成されるので、既存DBへの列追加（ALTER）が不要になる。</td></tr>
+<tr><td>既存IssueへのMR作成（<code>create_mr</code>ツール）で作ったMRも一覧に含めた。</td><td>指示の「追加したMRへのリンク」はMRの追加全般と解釈した。移動の操作も同じなので、分けない方が自然と判断した。</td></tr>
+<tr><td>MR作成に失敗した場合（Issueのみ作成）は記録しない。</td><td>移動先のMRが無いため。</td></tr>
+<tr><td>リンクの表示は「#Issue番号 MR名」とした。MR名・Issue番号は記録時の値ではなく、MRの現在の値を使う。</td><td>MR名を後から編集しても、一覧に反映されるようにするため。</td></tr>
+<tr><td>移動処理は、MR作成フォームで作成した後の表示処理<code>openCreatedSubtask</code>を再利用した。</td><td>同じ「MRを開く」操作は同じ挙動にする（UI設計ルール「共通操作」）。指示内容の入力欄へのフォーカスとスクロールもそのまま適用される。</td></tr>
+<tr><td>リンク一覧の位置は、許可の問い合わせの下・発言一覧の上にした。</td><td>発言一覧はスクロールするため、その外に置いて常に見えるようにした。</td></tr>
+<tr><td>この機能より前に作成したMRは一覧に出ない。</td><td>過去の対話の記録から復元する移行処理は書かない（ガイドライン「モデル構造変更時の互換性」）。</td></tr>
 </table>
 
 <h2>5. テスト結果</h2>
 <ul>
-<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">654件成功</span></li>
-<li>追加したテスト：一覧の送信済みの判定、パスを含めないこと、存在しない対話は404、送信済みの削除は409、<code>is_attachment_sent</code>。</li>
-<li>変更したJS 3ファイルは<code>node --check</code>で構文を確認した。クリップボードの判定（API未対応・prompt・granted＋画像あり／なし）はNode.jsにスタブを置いて確認した。</li>
-<li>OpenAPIで<code>GET/POST /api/cli-sessions/{id}/attachments</code>が登録されていることを確認した。</li>
-<li>ブラウザでの動作確認は未実施（人間が確認する指示のため）。</li>
+<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">660 passed</span></li>
+<li><code>node --check app/static/cli_view.js</code>：構文エラーなし</li>
+<li>ブラウザでの動作確認：未実施。実際にClaudeとGitHubでIssue・MRを作る必要があり、自律実行の範囲では行わなかった。</li>
 </ul>
 
-<h2>6. 画面での確認手順</h2>
-<ol>
-<li>MR内容：Draft状態のMRで「ファイル添付」「画像添付」を押し、添付が表で表示されること（画像はサムネイル）と削除できることを確認する。実行中・Draft以外では、ボタンと削除が無効になることも確認する。</li>
-<li>MR内容：画像をコピーし、指示内容の入力欄でCtrl+Vを押す。お絵かきダイアログが開くことを確認する。「添付」を押すと添付され、「キャンセル」では添付されないことを確認する。</li>
-<li>CLIタブ：Openの項目で同じボタンと表が出ること、入力欄へのCtrl+Vで同様にダイアログが開くことを確認する。</li>
-<li>貼付ボタン（Chrome・Edge）：最初はボタンが表示されている。押すと許可を求められるので許可する。その後、テキストをコピーして画面に戻るとボタンが消えること、画像をコピーして画面に戻ると表示されることを確認する。</li>
-<li>貼付ボタン（Firefox・Safari・スマホ）：ボタンが常に表示され、押すとクリップボードの画像がお絵かきダイアログで開くことを確認する。</li>
-<li>CLIの送信：添付してから送信する。既定の「未送信」では一覧が空になり、「送信済み」「すべて」に切り替えると送信済みの行が灰色で表示されることを確認する。送信済みの行は削除ボタンが無効で、未送信の行は薄い青で表示されることも確認する。</li>
-<li>CLIで発言内の添付のリンク、Closeの項目でボタンが無効になること、ページ再読み込み後も未送信の添付が一覧に残ることを確認する。</li>
-<li>スマホ：「画像添付」で写真の選択画面が開くこと、ボタン列が折り返して崩れないことを確認する。</li>
-</ol>
-
-<h2>7. 残課題・リスク・レビューの確認ポイント</h2>
+<h2>6. 残課題・リスク・レビュー時の確認ポイント</h2>
 <ul>
-<li>クリップボードの許可が<code>prompt</code>の環境では、一度ボタンを押して許可するまで自動判定されない（ボタンは常に表示）。指示の「<code>read()</code>で判定」に対し、許可ダイアログを勝手に出さないことを優先した。</li>
-<li>Safari（iOS含む）の<code>read()</code>は、ボタンを押した時に「ペースト」の確認が出る場合がある。実機での確認が必要。</li>
-<li>CLIの送信は、すべての未送信の添付を付ける。以前の画面で送信せずに残した添付も次の発言に付くため、意図した動きか確認してほしい。</li>
-<li>CLIは発言ごとに添付の一覧を再取得する。添付が多い対話では、一覧の表示（「すべて」）が長くなる。</li>
-<li>MRのワークツリーの添付（<code>app/routes/subtasks.py</code>）は変更していない。</li>
-<li>IMPLEMENTATION_PLAN.mdとの新たな衝突は見つからなかったため、追記していない。</li>
+<li>画面での確認：CLIの対話でClaudeにIssue＋MRを作らせ、応答中にリンクが出ることを確認する。押下でIssueタブに切り替わり、そのMRのMR内容が表示されることも確認する。</li>
+<li>対象のIssueがIssue一覧のフィルタ外（例：Closeのフィルタ表示中）の場合、Issueは詳細APIで開くが、一覧の行はハイライトされない。既存のMR作成後の挙動と同じ。</li>
+<li>MR一覧のフィルタでそのMRが隠れていても、MR内容は表示される。一覧側の行は見えない。</li>
+<li>新規テーブル追加のため、管理塔の再起動時に<code>create_all</code>で作成される（既存データへの影響はない）。</li>
+<li>ガイドラインFB：なし。</li>
 </ul>
 </body>
 </html>
