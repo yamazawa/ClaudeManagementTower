@@ -121,7 +121,7 @@ function showIdeaItem(item, container) {
   `;
   const focus = document.getElementById("idea-view-focus");
   focus.value = (item.latest_job && item.latest_job.focus) || "";
-  bindDraft(focus, draftKey(DRAFT_KINDS.idea, item.id));
+  bindDraft(focus, DRAFT_KINDS.idea, item.id);
   document.getElementById("idea-view-run").addEventListener("click", onRunIdeaGeneration);
   renderIdeaTabs();
   renderIdeaJob(item);
@@ -227,8 +227,9 @@ async function onRunIdeaGeneration() {
   document.getElementById("idea-view-run").disabled = true;
   const focus = document.getElementById("idea-view-focus").value;
   try {
+    await settleDraft(DRAFT_KINDS.idea, state.item.id);
     await postIdeaJson(`/api/idea-sessions/${state.item.id}/run`, { focus });
-    clearDraft(draftKey(DRAFT_KINDS.idea, state.item.id));
+    markDraftSent(DRAFT_KINDS.idea, state.item.id, focus);
     setIdeaViewMessage("");
   } catch (error) {
     setIdeaViewMessage(`${IDEA_VIEW_MESSAGES.runFailed}: ${error.message}`);

@@ -8,7 +8,7 @@
  * 実装・再実装の実行
  *
  * 入力中の指示内容で実行し、終了までMRの操作ボタンを無効化する。
- * 実行を開始できたら、指示内容の下書きを消す（以降はサーバーに保存した指示内容を表示する）。
+ * 実行を開始できたら、サーバー側で指示内容の下書きを消す（以降は実行した指示内容を表示する）。
  */
 async function executeSubtask(subtask) {
   const instruction = document.getElementById(`instruction-${subtask.id}`)?.value;
@@ -20,6 +20,7 @@ async function executeSubtask(subtask) {
   setSubtaskBusy(subtask.id, true);
   setJobStatusText(statusEl, "実行待ち...", JOB_STATUS_CLASS.active);
 
+  await settleDraft(DRAFT_KINDS.mr, subtask.id);
   const response = await fetch(`/api/subtasks/${subtask.id}/execute`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -35,7 +36,7 @@ async function executeSubtask(subtask) {
     setSubtaskBusy(subtask.id, false);
     return;
   }
-  clearDraft(draftKey(DRAFT_KINDS.mr, subtask.id));
+  markDraftSent(DRAFT_KINDS.mr, subtask.id, instruction);
   pollJob((await response.json()).job_id, subtask.id);
 }
 

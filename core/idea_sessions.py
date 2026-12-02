@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from core.db import SessionLocal
 from core.idea_queue import enqueue_idea_job, latest_session_jobs
+from core.input_drafts import DraftKind, delete_draft
 from core.ideas import list_ideas
 from core.models import IdeaSession
 from core.repo_items import (
@@ -76,12 +77,17 @@ def run_session(idea_session_id: int, focus: str, session_factory: sessionmaker 
     """項目のアイデア出しジョブを投入する
 
     Closeの項目では実行しない。
+    投入できたら、観点の入力中の内容（下書き）を消す。
     """
     with session_factory() as session:
         idea_session = get_item_or_raise(session, IdeaSession, idea_session_id)
         ensure_open(idea_session)
         project_id = idea_session.project_id
-    return enqueue_idea_job(project_id, focus, session_factory, idea_session_id=idea_session_id)
+    job = enqueue_idea_job(project_id, focus, session_factory, idea_session_id=idea_session_id)
+    with session_factory() as session:
+        delete_draft(session, DraftKind.IDEA, idea_session_id)
+        session.commit()
+    return job
 
 
 def list_session_ideas(

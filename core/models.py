@@ -233,6 +233,22 @@ class Idea(Base):
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
+class InputDraft(Base):
+    """入力欄の入力中の内容（下書き）
+
+    指示内容などを開始・送信の前でもサーバーに保存し、端末間で共有する。
+    kindは入力欄の種類（mr・cli・idea）、target_idは対象の項目のID。
+    開始・送信を受け付けたら行を消す。
+    """
+
+    __tablename__ = "input_drafts"
+
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    target_id: Mapped[int] = mapped_column(primary_key=True)
+    content: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
+
+
 class RateLimitSnapshot(Base):
     """Claudeのレート制限の最新状況
 

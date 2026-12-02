@@ -113,7 +113,7 @@ function showCliItem(item, container) {
   document.getElementById("cli-view-form").addEventListener("submit", onSubmitCliView);
   document.getElementById("cli-view-interrupt").addEventListener("click", onClickCliViewInterrupt);
   document.getElementById("cli-view-input").addEventListener("keydown", onCliViewInputKeydown);
-  bindDraft(document.getElementById("cli-view-input"), draftKey(DRAFT_KINDS.cli, item.id));
+  bindDraft(document.getElementById("cli-view-input"), DRAFT_KINDS.cli, item.id);
   cliViewState.attachmentForm = setupCliAttachmentForm(item.id);
   resetCliViewLog();
   refreshCliView();
@@ -169,7 +169,7 @@ function resetCliViewLog() {
  *
  * 応答中・Closeの項目では送信できない。
  * 未送信の添付は発言と一緒に送り、送信後に添付の一覧を読み直す。
- * 送信できたら入力欄と下書きを空にする。
+ * 送信できたら入力欄を空にする（下書きはサーバー側で消す）。
  * 送信後は応答が終わるまで発言一覧を取得し続ける。
  */
 async function onSubmitCliView(event) {
@@ -180,9 +180,10 @@ async function onSubmitCliView(event) {
   if (!state || !text || !isCliItemOpen(state) || state.status === CLI_SESSION_STATUS.running) return;
   setCliViewStatus(CLI_SESSION_STATUS.running);
   try {
+    await settleDraft(DRAFT_KINDS.cli, state.item.id);
     await postCliMessage(state.item.id, text, unsentCliAttachmentIds(state));
     input.value = "";
-    clearDraft(draftKey(DRAFT_KINDS.cli, state.item.id));
+    markDraftSent(DRAFT_KINDS.cli, state.item.id, "");
     state.attachmentForm.reload();
   } catch (error) {
     setCliViewStatus(CLI_SESSION_STATUS.idle, error.message);
