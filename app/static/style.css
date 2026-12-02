@@ -605,6 +605,43 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   white-space: nowrap;
 }
 
+/* CLIの対話で作成したMRへのリンクの一覧 */
+.cli-created-mrs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+.cli-created-mrs[hidden] {
+  display: none;
+}
+
+.cli-created-mrs-title {
+  margin: 0;
+  color: var(--muted);
+}
+
+.cli-created-mr-link {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--accent);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cli-created-mr-link:hover {
+  text-decoration: underline;
+}
+
 /* Ideaタブの項目の提案一覧 */
 .idea-tabs {
   display: flex;

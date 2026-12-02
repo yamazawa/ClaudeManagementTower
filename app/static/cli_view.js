@@ -8,6 +8,7 @@
  * 送信時は未送信の添付をIDで発言に付ける。
  * 添付の一覧は送信済み・未送信を色分けし、絞り込んで表示する。
  * 範囲外の操作の許可の問い合わせは、状態表示の下に表示して回答を受け付ける。
+ * 対話の中で作成したMRは、発言一覧の上にリンクの一覧で表示し、IssueタブのMRへ移動させる。
  */
 
 // 応答中の発言一覧の取得間隔
@@ -50,6 +51,9 @@ const CLI_VIEW_MESSAGES = {
   deny: "拒否",
   denyReasonPlaceholder: "拒否する理由（任意・Claudeに伝わります）",
   answerFailed: "回答に失敗しました",
+  createdMrsTitle: "この対話で作成したMR",
+  createdMrTooltip: "Issueタブでこのリポジトリの該当MRを開く",
+  createdMrLabel: (mr) => `#${mr.github_issue_number} ${mr.title}`,
 };
 
 // 添付の要素ID
@@ -83,7 +87,14 @@ function cliItemMeta(item) {
  */
 function showCliItem(item, container) {
   stopCliViewPolling();
-  cliViewState = { item, lastMessageId: 0, status: item.status, attachmentForm: null, permissionRequests: [] };
+  cliViewState = {
+    item,
+    lastMessageId: 0,
+    status: item.status,
+    attachmentForm: null,
+    permissionRequests: [],
+    createdMrsKey: "",
+  };
   container.innerHTML = `
     <form id="cli-view-form" class="instruction-form cli-view-form">
       ${renderAttachmentFormHtml(CLI_ATTACHMENT_IDS, { hint: CLI_VIEW_MESSAGES.attachHint, extraHtml: renderCliAttachmentFilter() })}
@@ -95,6 +106,7 @@ function showCliItem(item, container) {
     </form>
     <p id="cli-view-status" class="title-status repo-item-action-status empty" role="status"></p>
     <div id="cli-view-permissions"></div>
+    <div id="cli-view-created-mrs" class="cli-created-mrs" hidden></div>
     <div id="cli-view-log" class="cli-log" aria-live="polite"></div>
   `;
   document.getElementById("cli-view-form").addEventListener("submit", onSubmitCliView);
@@ -244,8 +256,48 @@ function applyCliSession(state, data) {
   if (data.messages.length > 0) state.lastMessageId = data.messages[data.messages.length - 1].id;
   state.permissionRequests = data.permission_requests || [];
   renderCliPermissionRequests(state);
+  renderCliCreatedMrs(state, data.created_mrs || []);
   setCliViewStatus(data.status);
   updateRepoItemRow(REPO_ITEM_TABS.cli, { ...state.item, status: data.status });
+}
+
+/**
+ * 対話の中で作成したMRへのリンクの一覧を表示する
+ *
+ * 作成したMRが無い場合は表示しない。
+ * 取得のたびに描画し直さないよう、内容が変わった場合のみ描画する。
+ */
+function renderCliCreatedMrs(state, mrs) {
+  const container = document.getElementById("cli-view-created-mrs");
+  const key = JSON.stringify(mrs);
+  if (!container || state !== cliViewState || key === state.createdMrsKey) return;
+  state.createdMrsKey = key;
+  container.hidden = mrs.length === 0;
+  const title = document.createElement("p");
+  title.className = "cli-created-mrs-title";
+  title.textContent = CLI_VIEW_MESSAGES.createdMrsTitle;
+  container.replaceChildren(title, ...mrs.map(createCliCreatedMrLink));
+}
+
+function createCliCreatedMrLink(mr) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cli-created-mr-link";
+  button.title = CLI_VIEW_MESSAGES.createdMrTooltip;
+  button.textContent = CLI_VIEW_MESSAGES.createdMrLabel(mr);
+  button.addEventListener("click", () => openCliCreatedMr(mr));
+  return button;
+}
+
+/**
+ * 作成したMRをIssueタブで開く
+ *
+ * タブをIssueに切り替え、MRのIssueとMRを選択してMR内容を表示する。
+ * 表示はMR作成フォームで作成した時と同じ処理で行う。
+ */
+async function openCliCreatedMr(mr) {
+  selectRepoItemTab(REPO_ITEM_TABS.issue);
+  await runBusyAction(() => openCreatedSubtask(mr.github_issue_number, mr.id));
 }
 
 function stopCliViewPolling() {
