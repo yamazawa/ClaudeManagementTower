@@ -141,6 +141,20 @@ class CliMessage(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class CliCreatedMr(Base):
+    """CLIタブの対話の中で、管理塔ツールで作成したMR
+
+    対話の画面に、作成したMRへのリンクの一覧を表示するために使う。
+    """
+
+    __tablename__ = "cli_created_mrs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cli_session_id: Mapped[int] = mapped_column(ForeignKey("cli_sessions.id"))
+    subtask_id: Mapped[int] = mapped_column(ForeignKey("subtasks.id"))
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class Report(Base):
     __tablename__ = "reports"
 

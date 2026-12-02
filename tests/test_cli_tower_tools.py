@@ -20,7 +20,7 @@ def session_factory(tmp_path):
     return factory
 
 
-MR = {"github_pr_number": 21, "title": "題名ー①", "pr_url": "pr-url"}
+MR = {"id": 3, "github_pr_number": 21, "title": "題名ー①", "pr_url": "pr-url"}
 
 
 @pytest.fixture
@@ -73,6 +73,35 @@ def test_create_mr_refuses_closed_issue(session_factory, created, monkeypatch):
         tools.run_create_mr(1, {"issue_number": 7}, session_factory)
 
     assert created == []
+
+
+@pytest.fixture
+def recorded(monkeypatch):
+    """対話に紐づけて記録したMRを記録する"""
+    calls = []
+    monkeypatch.setattr(tools, "record_created_mr", lambda *args: calls.append(args[:2]))
+    return calls
+
+
+def test_create_issue_with_mr_records_mr_for_dialog(session_factory, created, recorded):
+    tools.run_create_issue_with_mr(1, {"title": "題名"}, session_factory, cli_session_id=5)
+
+    assert recorded == [(5, 3)]
+
+
+def test_create_mr_records_mr_for_dialog(session_factory, created, recorded):
+    tools.run_create_mr(1, {"issue_number": 7}, session_factory, cli_session_id=5)
+
+    assert recorded == [(5, 3)]
+
+
+def test_failed_mr_or_no_dialog_is_not_recorded(session_factory, created, recorded, monkeypatch):
+    tools.run_create_mr(1, {"issue_number": 7}, session_factory)
+    failed = {"issue": {"number": 7, "url": "issue-url"}, "mr": None, "mr_error": "push失敗"}
+    monkeypatch.setattr(tools, "create_issue_with_mr", lambda *args, **kwargs: failed)
+    tools.run_create_issue_with_mr(1, {"title": "題名"}, session_factory, cli_session_id=5)
+
+    assert recorded == []
 
 
 def test_unknown_project_is_failure(session_factory):

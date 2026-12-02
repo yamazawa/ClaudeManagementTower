@@ -31,6 +31,7 @@ from core.claude_client import run_claude
 from core.claude_permissions import CLI_DIALOG_DENIED_TOOLS, AskUser
 from core.claude_prompts import CLI_DIALOG_POLICY_PROMPT
 from core.cli_attachments import build_cli_prompt, list_cli_attachments, resolve_cli_attachments
+from core.cli_created_mrs import list_created_mrs
 from core.cli_tower_tools import TOWER_SERVER_NAME, build_tower_server
 from core.db import SessionLocal
 from core.models import CliMessage, CliSession, Project
@@ -292,7 +293,12 @@ def _claim_turn(
         _add_message(session, cli_session_id, CliMessageRole.USER, text, attachments)
         session.commit()
         project = session.get(Project, cli_session.project_id)
-        return {"project_id": project.id, "repo_path": project.repo_path, "resume": cli_session.claude_session_id}
+        return {
+            "cli_session_id": cli_session_id,
+            "project_id": project.id,
+            "repo_path": project.repo_path,
+            "resume": cli_session.claude_session_id,
+        }
 
 
 def _record_entries(cli_session_id: int, message: object, session_factory: sessionmaker) -> None:
@@ -326,8 +332,10 @@ async def _run_claude_for_dialog(text: str, target: dict, on_message, ask_user: 
     """対話中のリポジトリでClaudeを実行する
 
     Issue・MRの作成用に、リポジトリに紐づけた管理塔ツールを渡す。
+    作成したMRは、画面のリンク用に対話に紐づけて記録させる。
     範囲外の操作は、ask_userで利用者に許可を問い合わせる。
     """
+    tower_server = build_tower_server(target["project_id"], target.get("cli_session_id"))
     session_id, _ = await run_claude(
         text,
         target["repo_path"],
@@ -336,7 +344,7 @@ async def _run_claude_for_dialog(text: str, target: dict, on_message, ask_user: 
         policy_prompt=CLI_DIALOG_POLICY_PROMPT,
         denied_tools=CLI_DIALOG_DENIED_TOOLS,
         ask_user=ask_user,
-        mcp_servers={TOWER_SERVER_NAME: build_tower_server(target["project_id"])},
+        mcp_servers={TOWER_SERVER_NAME: tower_server},
     )
     return session_id
 
@@ -451,7 +459,10 @@ def ensure_session_open(cli_session_id: int, session_factory: sessionmaker = Ses
 
 
 def get_session(cli_session_id: int, after_id: int = 0, session_factory: sessionmaker = SessionLocal) -> dict:
-    """対話の項目と、指定IDより後の発言を返す"""
+    """対話の項目と、指定IDより後の発言を返す
+
+    対話の中で作成したMRは、件数が少ないため毎回すべて返す。
+    """
     with session_factory() as session:
         cli_session = get_item_or_raise(session, CliSession, cli_session_id)
         messages = (
@@ -464,6 +475,7 @@ def get_session(cli_session_id: int, after_id: int = 0, session_factory: session
             **session_to_dict(cli_session),
             "messages": [_message_to_dict(m) for m in messages],
             "permission_requests": permission_requests.list_requests(cli_session_id),
+            "created_mrs": list_created_mrs(session, cli_session_id),
         }
 
 

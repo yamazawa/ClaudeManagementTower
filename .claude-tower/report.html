@@ -2,63 +2,80 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#283 CLIタブで参照禁止ファイルへの操作も許可問い合わせの上で実行するー①</title>
+<title>実行レポート：#281 CLIの機能強化ー①</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
 th { background: #f3f3f3; } .ok { color: #1a7f37; font-weight: bold; }
 code { background: #f3f3f3; padding: 1px 4px; }
+ol li, ul li { margin-bottom: 2px; }
 </style>
 </head>
 <body>
-<h1>実行レポート：CLIタブで参照禁止ファイルへの操作も許可問い合わせの上で実行する</h1>
+<h1>実行レポート：CLIで作成したMRへのリンク表示</h1>
 
 <h2>1. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#283 CLIタブで参照禁止ファイルへの操作も許可問い合わせの上で実行する</td></tr>
-<tr><th>サブタスク</th><td>CLIタブで参照禁止ファイルへの操作も許可問い合わせの上で実行するー①</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-dde47feb-subtask-1</code></td></tr>
+<tr><th>Issue</th><td>#281 CLIの機能強化</td></tr>
+<tr><th>サブタスク</th><td>CLIの機能強化ー①（PR #282）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-192c167f-subtask-1</code></td></tr>
+<tr><th>指示</th><td>CLIの中でIssue＋MRを作成した場合、作成したMRへのリンクの一覧を表示する。<br>リンクを押すとタブがIssueになり、そのMRを選択して実装内容にジャンプする。</td></tr>
 </table>
 
 <h2>2. 実装結果の要約</h2>
-<p class="ok">成功（自動テストで確認済み。実画面での問い合わせ表示は人間の確認待ち）</p>
+<p class="ok">成功（ブラウザでの動作確認は未実施。人間による確認待ち）</p>
 <ul>
-<li>CLIタブ（<code>ask_outside_worktree</code>）で、参照禁止ファイルに触れる操作を拒否せず、利用者への許可問い合わせにした。</li>
-<li>問い合わせ理由には、参照禁止ファイルであることと、許可すると内容がClaudeの文脈・会話ログに入ることを表示する。</li>
-<li>AskUserQuestionは従来通り問い合わせずに拒否する。ワーカー・アイデアマンの判定は変えていない。</li>
+<li>CLIの対話の中で管理塔ツールがMRを作成したら、その対話に紐づけてDBに記録するようにした。</li>
+<li>対話の取得API（<code>GET /api/cli-sessions/{id}</code>）が、作成したMRの一覧<code>created_mrs</code>を返すようにした。</li>
+<li>CLIの画面で、発言一覧の上に「この対話で作成したMR」としてリンクボタンを並べるようにした。</li>
+<li>ボタンを押すとタブをIssueに切り替え、対象のIssueとMRを選択してMR内容を表示する。指示内容の入力欄にフォーカスし、ページ下端までスクロールする。</li>
 </ul>
 
 <h2>3. 実施した変更</h2>
 <table>
 <tr><th>コミット</th><th>内容</th></tr>
-<tr><td><code>6516ba1</code></td><td>許可判定の変更とテストの追加・更新</td></tr>
-<tr><td><code>faaec0b</code></td><td>IMPLEMENTATION_PLAN.md・CLAUDE.mdの記述を更新</td></tr>
+<tr><td><code>797fa5f</code> [作成MRリンク]</td><td>CLIの対話で作成したMRを記録して、取得APIで返す。</td></tr>
+<tr><td><code>bb41ccb</code> [作成MRリンク]</td><td>CLIの画面に作成したMRのリンク一覧を表示し、押下でIssueタブのMRを開く。</td></tr>
 </table>
+<h3>主な変更ファイル</h3>
 <table>
-<tr><th>ファイル</th><th>変更内容</th></tr>
-<tr><td><code>core/claude_permissions.py</code></td><td>問い合わせ文言<code>CLI_BLOCKED_ASK_REASON</code>を追加（<code>CLI_DIALOG_DENIED_TOOLS</code>の隣）。参照禁止の対象を取り出す<code>_blocked_target</code>と、問い合わせ理由を返す<code>_blocked_ask_check</code>を追加。<code>ask_outside_worktree</code>の拒否判定はdenied_toolsだけにし、問い合わせ判定は「参照禁止を優先し、無ければ範囲外」の順にした。<code>_blocked_check</code>は<code>_blocked_target</code>を使う形に整理した（拒否文言は変更なし）。</td></tr>
-<tr><td><code>tests/test_claude_client.py</code></td><td>CLIタブで参照禁止ファイル（Read・Bash）がaskになるテスト、利用者が拒否した場合のテスト、参照禁止と範囲外の両方に該当する場合に参照禁止の理由を出すテスト、文言のテスト、ワーカーでは（can_use_tool・フックとも）denyのままのテストを追加。既存のCLIタブのテストをdenyからaskに更新し、AskUserQuestionのdenyを確認する形に分けた。</td></tr>
-<tr><td><code>IMPLEMENTATION_PLAN.md</code></td><td>8章「CLIタブの許可問い合わせ」表 No.1に参照禁止ファイルを追加、No.2をAskUserQuestionのみに更新。</td></tr>
-<tr><td><code>CLAUDE.md</code></td><td>参照禁止ファイルの記述に、CLIタブでは許可問い合わせになる旨を追記。</td></tr>
+<tr><th>ファイル</th><th>変更</th></tr>
+<tr><td><code>core/models.py</code></td><td><code>CliCreatedMr</code>テーブル（<code>cli_created_mrs</code>：対話ID・MRのID・作成日時）を追加した。</td></tr>
+<tr><td><code>core/cli_created_mrs.py</code>（新規）</td><td>記録の<code>record_created_mr</code>と、作成順の一覧を返す<code>list_created_mrs</code>を追加した。</td></tr>
+<tr><td><code>core/cli_tower_tools.py</code></td><td><code>build_tower_server</code>が対話IDを受け取るようにした。<code>create_issue_with_mr</code>・<code>create_mr</code>ツールの成功時にMRを記録する。</td></tr>
+<tr><td><code>core/cli_session.py</code></td><td>Claude実行時に対話IDを管理塔ツールへ渡すようにした。<code>get_session</code>が<code>created_mrs</code>を返すようにした。</td></tr>
+<tr><td><code>app/static/cli_view.js</code></td><td>リンク一覧の描画（内容が変わった時のみ）と、Issueタブへの移動処理<code>openCliCreatedMr</code>を追加した。</td></tr>
+<tr><td><code>app/static/style.css</code></td><td>リンク一覧のスタイルを追加した。</td></tr>
+<tr><td><code>tests/test_cli_tower_tools.py</code> / <code>tests/test_cli_session.py</code></td><td>記録・非記録の条件、対話IDの受け渡し、<code>created_mrs</code>の返却のテストを追加・更新した。</td></tr>
 </table>
 
 <h2>4. 自律判断した事項</h2>
 <table>
-<tr><th>事項</th><th>判断と理由</th></tr>
-<tr><td>文言の集約先</td><td>問い合わせ文言は<code>core/claude_permissions.py</code>の定数<code>CLI_BLOCKED_ASK_REASON</code>とした。CLIタブ用の拒否文言<code>CLI_DIALOG_DENIED_TOOLS</code>が同ファイルに集約されており、範囲外の問い合わせ理由も同ファイルで組み立てているため。</td></tr>
-<tr><td>文言</td><td>「参照禁止ファイル（秘密鍵・.env・認証情報等）への操作: {対象}（許可すると、ファイルの内容がClaudeの文脈と会話ログに入ります）」。対象にはReadならパス、Bash・PowerShellならコマンドを入れる（範囲外の問い合わせ理由の形式に合わせた）。</td></tr>
-<tr><td>Bashの範囲外と参照禁止の重複</td><td>問い合わせ判定で参照禁止を先に評価するため、危険なコマンドかつ参照禁止のコマンドでも参照禁止の理由を表示する（指示「参照禁止の理由を優先」に従った）。</td></tr>
+<tr><th>判断</th><th>理由・前提</th></tr>
+<tr><td>記録先は<code>subtasks</code>への列追加ではなく、新しいテーブル<code>cli_created_mrs</code>にした。</td><td>MR本体にCLI固有の情報を持たせないため。新規テーブルは<code>create_all</code>で作成されるので、既存DBへの列追加（ALTER）が不要になる。</td></tr>
+<tr><td>既存IssueへのMR作成（<code>create_mr</code>ツール）で作ったMRも一覧に含めた。</td><td>指示の「追加したMRへのリンク」はMRの追加全般と解釈した。移動の操作も同じなので、分けない方が自然と判断した。</td></tr>
+<tr><td>MR作成に失敗した場合（Issueのみ作成）は記録しない。</td><td>移動先のMRが無いため。</td></tr>
+<tr><td>リンクの表示は「#Issue番号 MR名」とした。MR名・Issue番号は記録時の値ではなく、MRの現在の値を使う。</td><td>MR名を後から編集しても、一覧に反映されるようにするため。</td></tr>
+<tr><td>移動処理は、MR作成フォームで作成した後の表示処理<code>openCreatedSubtask</code>を再利用した。</td><td>同じ「MRを開く」操作は同じ挙動にする（UI設計ルール「共通操作」）。指示内容の入力欄へのフォーカスとスクロールもそのまま適用される。</td></tr>
+<tr><td>リンク一覧の位置は、許可の問い合わせの下・発言一覧の上にした。</td><td>発言一覧はスクロールするため、その外に置いて常に見えるようにした。</td></tr>
+<tr><td>この機能より前に作成したMRは一覧に出ない。</td><td>過去の対話の記録から復元する移行処理は書かない（ガイドライン「モデル構造変更時の互換性」）。</td></tr>
 </table>
 
-<h2>5. テスト</h2>
-<p><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">666 passed</span></p>
-
-<h2>6. 残課題・リスク・確認ポイント</h2>
+<h2>5. テスト結果</h2>
 <ul>
-<li>CLIタブで許可すると、秘密鍵・<code>.env</code>等の内容がClaudeへ送られ、会話ログ（DB）にも残る。運用上の許容範囲かをレビューで確認してほしい。</li>
-<li>実画面での問い合わせカードの表示（文言の長さ・折り返し）は未確認。</li>
-<li>ワーカー・アイデアマンの挙動が変わっていないことはテスト（既存の参照禁止denyテストと追加テスト）で確認した。</li>
+<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">660 passed</span></li>
+<li><code>node --check app/static/cli_view.js</code>：構文エラーなし</li>
+<li>ブラウザでの動作確認：未実施。実際にClaudeとGitHubでIssue・MRを作る必要があり、自律実行の範囲では行わなかった。</li>
+</ul>
+
+<h2>6. 残課題・リスク・レビュー時の確認ポイント</h2>
+<ul>
+<li>画面での確認：CLIの対話でClaudeにIssue＋MRを作らせ、応答中にリンクが出ることを確認する。押下でIssueタブに切り替わり、そのMRのMR内容が表示されることも確認する。</li>
+<li>対象のIssueがIssue一覧のフィルタ外（例：Closeのフィルタ表示中）の場合、Issueは詳細APIで開くが、一覧の行はハイライトされない。既存のMR作成後の挙動と同じ。</li>
+<li>MR一覧のフィルタでそのMRが隠れていても、MR内容は表示される。一覧側の行は見えない。</li>
+<li>新規テーブル追加のため、管理塔の再起動時に<code>create_all</code>で作成される（既存データへの影響はない）。</li>
+<li>ガイドラインFB：なし。</li>
 </ul>
 </body>
 </html>
