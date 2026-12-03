@@ -53,6 +53,7 @@
   --cli-attachment-unsent-bg: #edf6ff;
   --cli-attachment-sent-bg: #f1f2f4;
   --cli-attachment-sent-fg: #98a1b0;
+  --cli-voice-listening: #d93025;
   --markdown-block-gap: 8px;
   --markdown-list-indent: 22px;
   --markdown-code-font: 12.5px/1.5 ui-monospace, Consolas, monospace;
@@ -1396,6 +1397,38 @@ h2 {
 
 .cli-attachment-filter {
   font: inherit;
+}
+
+/* CLIタブの音声入力のマイクボタン（聞き取り中は色を変えて点滅させる） */
+.subtask-action-button.cli-voice-mic.listening {
+  border-color: var(--cli-voice-listening);
+  background: var(--cli-voice-listening);
+  color: #fff;
+  animation: cli-voice-pulse var(--state-badge-pulse-duration) ease-in-out infinite;
+}
+
+@keyframes cli-voice-pulse {
+  50% {
+    opacity: var(--state-badge-pulse-min-opacity);
+  }
+}
+
+/* CLIタブの読み上げのON/OFF */
+.cli-voice-speak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cli-voice-speak:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cli-voice-status:empty {
+  display: none;
 }
 
 /* 画像添付のサムネイル（縦横比を保って枠内に収める） */

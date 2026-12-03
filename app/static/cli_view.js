@@ -10,6 +10,7 @@
  * 範囲外の操作の許可の問い合わせは、状態表示の下に表示して回答を受け付ける。
  * 対話の中で作成したMRは、発言一覧の上にリンクの一覧で表示し、IssueタブのMRへ移動させる。
  * 入力欄の内容は、送信前でも下書きとして項目ごとに保存する。
+ * 音声入力と応答の読み上げはcli_voice.jsで行う。
  */
 
 // 応答中の発言一覧の取得間隔
@@ -91,6 +92,7 @@ function showCliItem(item, container) {
   cliViewState = {
     item,
     lastMessageId: 0,
+    loaded: false,
     status: item.status,
     attachmentForm: null,
     permissionRequests: [],
@@ -103,7 +105,9 @@ function showCliItem(item, container) {
       <div class="subtask-actions">
         <button type="submit" id="cli-view-send" class="subtask-action-button primary">${CLI_VIEW_MESSAGES.send}</button>
         <button type="button" id="cli-view-interrupt" class="subtask-action-button" title="${CLI_VIEW_MESSAGES.interruptTitle}" hidden>${CLI_VIEW_MESSAGES.interrupt}</button>
+        ${renderCliVoiceControlsHtml()}
       </div>
+      ${renderCliVoiceStatusHtml()}
     </form>
     <p id="cli-view-status" class="title-status repo-item-action-status empty" role="status"></p>
     <div id="cli-view-permissions"></div>
@@ -114,6 +118,7 @@ function showCliItem(item, container) {
   document.getElementById("cli-view-interrupt").addEventListener("click", onClickCliViewInterrupt);
   document.getElementById("cli-view-input").addEventListener("keydown", onCliViewInputKeydown);
   bindDraft(document.getElementById("cli-view-input"), DRAFT_KINDS.cli, item.id);
+  setupCliVoice(document.getElementById("cli-view-input"));
   cliViewState.attachmentForm = setupCliAttachmentForm(item.id);
   resetCliViewLog();
   refreshCliView();
@@ -151,6 +156,7 @@ function unsentCliAttachmentIds(state) {
 
 function hideCliItem() {
   stopCliViewPolling();
+  stopCliVoice();
   cliViewState = null;
 }
 
@@ -255,9 +261,14 @@ async function refreshCliView() {
  * 取得した発言と状態を反映する
  *
  * 一覧の行の状態表示も合わせて更新する。
+ * 表示を開いた時点の既存の発言は読み上げず、以降に受け取った発言のみ読み上げる。
  */
 function applyCliSession(state, data) {
-  data.messages.forEach(appendCliMessage);
+  data.messages.forEach((message) => {
+    appendCliMessage(message);
+    if (state.loaded) speakCliMessage(message);
+  });
+  state.loaded = true;
   if (data.messages.length > 0) state.lastMessageId = data.messages[data.messages.length - 1].id;
   state.permissionRequests = data.permission_requests || [];
   renderCliPermissionRequests(state);
@@ -393,6 +404,7 @@ function setCliViewStatus(status, errorText = "") {
   document.getElementById("cli-view-send").disabled = running || !open;
   document.getElementById("cli-view-input").readOnly = !open;
   state.attachmentForm?.setDisabled(!open);
+  setCliVoiceEnabled(open);
   const interrupt = document.getElementById("cli-view-interrupt");
   interrupt.hidden = !running;
   interrupt.disabled = Boolean(state.interrupting);
