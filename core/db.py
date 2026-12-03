@@ -33,6 +33,7 @@ ADDED_COLUMNS = [
     ("idea_jobs", "idea_session_id", "INTEGER REFERENCES idea_sessions(id)"),
     ("cli_sessions", "title", "VARCHAR NOT NULL DEFAULT ''"),
     ("cli_sessions", "state", "VARCHAR NOT NULL DEFAULT 'open'"),
+    ("cli_created_mrs", "after_message_id", "INTEGER REFERENCES cli_messages(id)"),
     ("cli_messages", "attachments", "VARCHAR NOT NULL DEFAULT '[]'"),
     ("projects", "display_name", "VARCHAR NOT NULL DEFAULT ''"),
     ("projects", "description", "VARCHAR NOT NULL DEFAULT ''"),

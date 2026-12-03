@@ -144,7 +144,7 @@ class CliMessage(Base):
 class CliCreatedMr(Base):
     """CLIタブの対話の中で、管理塔ツールで作成したMR
 
-    対話の画面に、作成したMRへのリンクの一覧を表示するために使う。
+    対話の画面に、作成したMRへのリンクの一覧と、発言一覧の中のカードを表示するために使う。
     """
 
     __tablename__ = "cli_created_mrs"
@@ -152,6 +152,8 @@ class CliCreatedMr(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     cli_session_id: Mapped[int] = mapped_column(ForeignKey("cli_sessions.id"))
     subtask_id: Mapped[int] = mapped_column(ForeignKey("subtasks.id"))
+    # 作成時点の対話の最後の発言ID（カードはこの発言の後に表示する）
+    after_message_id: Mapped[int | None] = mapped_column(ForeignKey("cli_messages.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 

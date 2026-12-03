@@ -54,8 +54,11 @@ const CLI_VIEW_MESSAGES = {
   denyReasonPlaceholder: "拒否する理由（任意・Claudeに伝わります）",
   answerFailed: "回答に失敗しました",
   createdMrsTitle: "この対話で作成したMR",
-  createdMrTooltip: "Issueタブでこのリポジトリの該当MRを開く",
+  createdMrTooltip: "Issueタブで該当MRを開き、実装実行ボタンへ移動する",
   createdMrLabel: (mr) => `#${mr.github_issue_number} ${mr.title}`,
+  createdMrCardKind: "MR作成",
+  createdMrCardNumbers: (mr) => `Issue #${mr.github_issue_number}${mr.github_pr_number ? ` / PR #${mr.github_pr_number}` : ""}`,
+  createdMrCardOpen: "MRを開いて実装実行へ",
 };
 
 // 添付の要素ID
@@ -97,6 +100,7 @@ function showCliItem(item, container) {
     attachmentForm: null,
     permissionRequests: [],
     createdMrsKey: "",
+    placedMrCardIds: new Set(),
   };
   container.innerHTML = `
     <form id="cli-view-form" class="instruction-form cli-view-form">
@@ -273,6 +277,7 @@ function applyCliSession(state, data) {
   state.permissionRequests = data.permission_requests || [];
   renderCliPermissionRequests(state);
   renderCliCreatedMrs(state, data.created_mrs || []);
+  placeCliCreatedMrCards(state, data.created_mrs || []);
   setCliViewStatus(data.status);
   updateRepoItemRow(REPO_ITEM_TABS.cli, { ...state.item, status: data.status });
 }
@@ -306,14 +311,74 @@ function createCliCreatedMrLink(mr) {
 }
 
 /**
+ * 作成したMRのカードを、発言一覧の作成時点の発言の後に表示する
+ *
+ * 作成時点の発言がまだ表示されていないMRは、次の取得で表示する。
+ * 作成時点の発言の記録が無いMRは、カードを表示しない（上の一覧のみ）。
+ * 同じ発言の後に複数ある場合は、作成順に並べる。
+ */
+function placeCliCreatedMrCards(state, mrs) {
+  if (state !== cliViewState) return;
+  const log = document.getElementById("cli-view-log");
+  mrs
+    .filter((mr) => mr.after_message_id && mr.after_message_id <= state.lastMessageId)
+    .filter((mr) => !state.placedMrCardIds.has(mr.id))
+    .forEach((mr) => {
+      state.placedMrCardIds.add(mr.id);
+      insertAfterCliMessage(log, mr.after_message_id, createCliCreatedMrCard(mr));
+    });
+}
+
+/**
+ * 指定IDの発言（無ければそれより前で最後の発言）と、その後に続くカードの後に挿入する
+ */
+function insertAfterCliMessage(log, messageId, el) {
+  const anchor = [...log.querySelectorAll(".cli-message[data-message-id]")]
+    .filter((m) => Number(m.dataset.messageId) <= messageId)
+    .pop();
+  let next = anchor ? anchor.nextElementSibling : log.firstElementChild;
+  while (next?.classList.contains("cli-mr-card")) next = next.nextElementSibling;
+  log.insertBefore(el, next);
+  if (!next) log.scrollTop = log.scrollHeight;
+}
+
+/**
+ * 作成したMRのカード（見た目はIdeaタブの提案カードに揃える）
+ */
+function createCliCreatedMrCard(mr) {
+  const card = createCliElement("article", "idea-card cli-mr-card");
+  const header = createCliElement("div", "idea-card-header");
+  header.append(
+    createCliElement("span", "idea-category", CLI_VIEW_MESSAGES.createdMrCardKind),
+    createCliElement("span", "idea-title", mr.title),
+    createCliElement("span", "idea-status", CLI_VIEW_MESSAGES.createdMrCardNumbers(mr)),
+  );
+  const actions = createCliElement("div", "idea-actions");
+  const button = createCliElement("button", "subtask-action-button primary", CLI_VIEW_MESSAGES.createdMrCardOpen);
+  button.type = "button";
+  button.title = CLI_VIEW_MESSAGES.createdMrTooltip;
+  button.addEventListener("click", () => openCliCreatedMr(mr));
+  actions.appendChild(button);
+  card.append(header, actions);
+  return card;
+}
+
+function createCliElement(tag, className, text) {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+/**
  * 作成したMRをIssueタブで開く
  *
  * タブをIssueに切り替え、MRのIssueとMRを選択してMR内容を表示する。
- * 表示はMR作成フォームで作成した時と同じ処理で行う。
+ * 表示はMR作成フォームで作成した時と同じ処理で行い、実装実行ボタンへ移動する。
  */
 async function openCliCreatedMr(mr) {
   selectRepoItemTab(REPO_ITEM_TABS.issue);
-  await runBusyAction(() => openCreatedSubtask(mr.github_issue_number, mr.id));
+  await runBusyAction(() => openCreatedSubtask(mr.github_issue_number, mr.id, { focusExecute: true }));
 }
 
 function stopCliViewPolling() {
@@ -334,6 +399,7 @@ function appendCliMessage(message) {
     ? createFoldedCliMessage(message.content)
     : document.createElement("div");
   el.className = `cli-message cli-message-${role}`;
+  el.dataset.messageId = message.id;
   if (role === CLI_MESSAGE_ROLES.assistant) el.appendChild(renderMarkdownFragment(message.content));
   else if (el.tagName !== "DETAILS") el.textContent = message.content;
   const attachments = message.attachments || [];

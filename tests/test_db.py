@@ -63,6 +63,21 @@ def test_init_db_adds_removed_to_existing_projects(tmp_path):
     assert tuple(row) == (0,)
 
 
+def test_init_db_adds_after_message_id_to_existing_cli_created_mrs(tmp_path):
+    engine = make_engine(str(tmp_path / "test.db"))
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE cli_created_mrs (id INTEGER PRIMARY KEY, cli_session_id INTEGER,"
+            " subtask_id INTEGER, created_at DATETIME)"
+        )
+        conn.exec_driver_sql("INSERT INTO cli_created_mrs (id, cli_session_id, subtask_id) VALUES (1, 1, 1)")
+
+    init_db(bind=engine)
+
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT after_message_id FROM cli_created_mrs WHERE id = 1").scalar() is None
+
+
 def test_write_and_read_project(tmp_path):
     engine = make_engine(str(tmp_path / "test.db"))
     init_db(bind=engine)
