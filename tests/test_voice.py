@@ -1,4 +1,4 @@
-"""音声入力・読み上げの部品（app/static/voice_input.js・voice_output.js）のテスト
+"""音声入力・読み上げの部品（app/static/voice_input.js・voice_output.js・voice_input_control.js）のテスト
 
 Node.jsで部品を実行し、ブラウザのAPIは偽物に置き換えて確認する。
 Node.jsが無い環境ではスキップする。
@@ -23,7 +23,7 @@ const vm = require("vm");
 const context = { console };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+for (const path of process.argv.slice(1)) vm.runInContext(fs.readFileSync(path, "utf8"), context);
 const result = vm.runInContext(fs.readFileSync(0, "utf8"), context);
 process.stdout.write(JSON.stringify(result === undefined ? null : result));
 """
@@ -65,10 +65,11 @@ var voiceOutput = createVoiceOutput({ onSpeakingChange: (s) => speaking.push(s) 
 """
 
 
-def run(script_name: str, setup: str, code: str):
+def run(script_names: str | list[str], setup: str, code: str):
     """部品を読み込み、偽のAPIの用意（setup）の後にcodeを実行した結果を返す"""
+    names = [script_names] if isinstance(script_names, str) else script_names
     result = subprocess.run(
-        [NODE, "-e", RUNNER, str(STATIC_DIR / script_name)],
+        [NODE, "-e", RUNNER, *(str(STATIC_DIR / name) for name in names)],
         input=setup + "\n" + code,
         capture_output=True,
         text=True,
@@ -190,3 +191,116 @@ def test_voice_input_permission_error_stops_listening():
     assert result["count"] == 1
     assert result["listening"] is False
     assert result["last"][0] == "error" and "マイク" in result["last"][1]
+
+
+# 偽の画面（マイクボタン・状態表示・入力欄）と、音声入力の操作
+FAKE_CONTROL_DOM = """
+class FakeElement {
+  constructor() {
+    this.listeners = {}; this.dataset = {}; this.attrs = {}; this.classes = new Set();
+    this.classList = { toggle: (c, on) => (on ? this.classes.add(c) : this.classes.delete(c)) };
+    this.disabled = false; this.title = ""; this.textContent = "";
+  }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  setAttribute(name, value) { this.attrs[name] = value; }
+  fire(type) { (this.listeners[type] || []).forEach((fn) => fn({ type })); }
+}
+class FakeTextarea extends FakeElement {
+  constructor(value) {
+    super(); this.value = value; this.isConnected = true; this.readOnly = false;
+    this.selectionStart = 0; this.selectionEnd = 0; this.inputEvents = 0;
+  }
+  setRangeText(text, start, end) {
+    this.value = this.value.slice(0, start) + text + this.value.slice(end);
+    this.selectionStart = this.selectionEnd = start + text.length;
+  }
+  dispatchEvent(event) { if (event.type === "input" && event.bubbles) this.inputEvents += 1; }
+}
+var Event = class { constructor(type, init) { this.type = type; this.bubbles = Boolean(init?.bubbles); } };
+var elements = { mic: new FakeElement(), status: new FakeElement() };
+var document = { getElementById: (id) => elements[id] || null };
+var beforeStart = 0;
+var control = createVoiceInputControl({ ids: { mic: "mic", status: "status" }, onBeforeStart: () => (beforeStart += 1) });
+var textarea = new FakeTextarea("abc");
+setupVoiceInputControl(control, textarea);
+"""
+
+CONTROL_SCRIPTS = ["voice_input.js", "voice_input_control.js"]
+
+
+def test_voice_input_control_toggles_mic_and_status():
+    code = """
+    elements.mic.fire("click");
+    const listening = { text: elements.mic.textContent, pressed: elements.mic.attrs["aria-pressed"],
+      cls: elements.mic.classes.has("listening"), status: elements.status.textContent };
+    created[0].onresult({ resultIndex: 0, results: [result("途中", false)] });
+    const interim = elements.status.textContent;
+    elements.mic.fire("click");
+    ({ beforeStart, listening, interim, stopped: created[0].stopped, text: elements.mic.textContent,
+      cls: elements.mic.classes.has("listening"), status: elements.status.textContent })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result["beforeStart"] == 1
+    assert result["listening"]["text"] == "聞き取り停止"
+    assert result["listening"]["pressed"] == "true" and result["listening"]["cls"] is True
+    assert result["listening"]["status"].startswith("聞き取り中")
+    assert result["interim"] == "聞き取り中: 途中"
+    assert result["stopped"] is True
+    assert result["text"] == "音声入力" and result["cls"] is False and result["status"] == ""
+
+
+def test_voice_input_control_appends_to_end_then_caret():
+    code = """
+    elements.mic.fire("click");
+    created[0].onresult({ resultIndex: 0, results: [result("末尾", true)] });
+    const appended = textarea.value;
+    textarea.selectionStart = textarea.selectionEnd = 1;
+    created[0].onresult({ resultIndex: 1, results: [null, result("途中", true)] });
+    ({ appended, caret: textarea.value, inputEvents: textarea.inputEvents })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"appended": "abc末尾", "caret": "a途中bc末尾", "inputEvents": 2}
+
+
+def test_voice_input_control_ignores_read_only_and_disconnected_inputs():
+    code = """
+    elements.mic.fire("click");
+    textarea.readOnly = true;
+    created[0].onresult({ resultIndex: 0, results: [result("読み取り専用", true)] });
+    textarea.readOnly = false;
+    textarea.isConnected = false;
+    created[0].onresult({ resultIndex: 0, results: [result("非表示", true)] });
+    ({ value: textarea.value, inputEvents: textarea.inputEvents })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"value": "abc", "inputEvents": 0}
+
+
+def test_voice_input_control_disable_stops_listening():
+    code = """
+    elements.mic.fire("click");
+    setVoiceInputControlEnabled(control, false);
+    const disabled = { mic: elements.mic.disabled, listening: control.input.listening, aborted: created[0].aborted };
+    setVoiceInputControlEnabled(control, true);
+    ({ disabled, enabled: !elements.mic.disabled })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"disabled": {"mic": True, "listening": False, "aborted": True}, "enabled": True}
+
+
+def test_voice_input_control_stop_discards_and_keeps_textarea():
+    code = """
+    elements.mic.fire("click");
+    stopVoiceInputControl(control);
+    stopVoiceInputControl(null);
+    elements.mic.fire("click");
+    created[1].onresult({ resultIndex: 0, results: [result("再開", true)] });
+    ({ aborted: created[0].aborted, listening: control.input.listening, value: textarea.value })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"aborted": True, "listening": True, "value": "abc再開"}
+
+
+def test_voice_input_control_unsupported_disables_mic():
+    code = "[elements.mic.disabled, elements.mic.title.includes('対応していません')]"
+    assert run(CONTROL_SCRIPTS, FAKE_CONTROL_DOM, code) == [True, True]
