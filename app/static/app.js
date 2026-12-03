@@ -434,8 +434,9 @@ async function createSubtask(issueNumber, title, issueTitle = "") {
  *
  * MR一覧を再取得してから、作成したMRを選択する。
  * 表示中のIssueの場合は、GitHubへ問い合わせないDB上のMR一覧のみ再取得する。
+ * focusExecuteを指定した場合は、入力欄の代わりに実装実行ボタンへ移動する。
  */
-async function openCreatedSubtask(issueNumber, subtaskId) {
+async function openCreatedSubtask(issueNumber, subtaskId, { focusExecute = false } = {}) {
   if (issueNumber === currentIssueNumber) {
     await refreshSubtaskStates();
     resetSubtaskForm();
@@ -443,7 +444,25 @@ async function openCreatedSubtask(issueNumber, subtaskId) {
     await selectIssue(issueNumber);
   }
   if (issueNumber !== currentIssueNumber) return;
-  showCreatedSubtask(subtaskId);
+  if (focusExecute) showSubtaskExecuteButton(subtaskId);
+  else showCreatedSubtask(subtaskId);
+}
+
+/**
+ * MRを選択し、MR内容の実装実行ボタンまでスクロールしてフォーカスする
+ *
+ * 実装実行ボタンが無い状態のMRは、指示内容の入力欄を見せる。
+ */
+function showSubtaskExecuteButton(subtaskId) {
+  selectSubtask(subtaskId);
+  const button = document.querySelector(`#subtask-actions[data-subtask-id="${subtaskId}"] button[data-action="execute"]`);
+  if (!button) {
+    document.getElementById(`instruction-${subtaskId}`)?.focus({ preventScroll: true });
+    scrollToPageBottom();
+    return;
+  }
+  button.scrollIntoView({ behavior: "smooth", block: "center" });
+  button.focus({ preventScroll: true });
 }
 
 /**
