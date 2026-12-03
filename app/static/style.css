@@ -53,7 +53,7 @@
   --cli-attachment-unsent-bg: #edf6ff;
   --cli-attachment-sent-bg: #f1f2f4;
   --cli-attachment-sent-fg: #98a1b0;
-  --cli-voice-listening: #d93025;
+  --voice-listening: #d93025;
   --markdown-block-gap: 8px;
   --markdown-list-indent: 22px;
   --markdown-code-font: 12.5px/1.5 ui-monospace, Consolas, monospace;
@@ -1399,15 +1399,15 @@ h2 {
   font: inherit;
 }
 
-/* CLIタブの音声入力のマイクボタン（聞き取り中は色を変えて点滅させる） */
-.subtask-action-button.cli-voice-mic.listening {
-  border-color: var(--cli-voice-listening);
-  background: var(--cli-voice-listening);
+/* 音声入力のマイクボタン（CLIタブ・MR内容共通。聞き取り中は色を変えて点滅させる） */
+.subtask-action-button.voice-mic.listening {
+  border-color: var(--voice-listening);
+  background: var(--voice-listening);
   color: #fff;
-  animation: cli-voice-pulse var(--state-badge-pulse-duration) ease-in-out infinite;
+  animation: voice-pulse var(--state-badge-pulse-duration) ease-in-out infinite;
 }
 
-@keyframes cli-voice-pulse {
+@keyframes voice-pulse {
   50% {
     opacity: var(--state-badge-pulse-min-opacity);
   }
@@ -1427,7 +1427,7 @@ h2 {
   cursor: default;
 }
 
-.cli-voice-status:empty {
+.voice-status:empty {
   display: none;
 }
 
