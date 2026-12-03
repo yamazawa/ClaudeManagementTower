@@ -1,18 +1,13 @@
 /**
  * CLIタブの音声入力と応答の読み上げ
  *
- * 聞き取り（voice_input.js）・読み上げ（voice_output.js）の部品を、CLIタブの画面に繋ぐ。
+ * 音声入力の操作（voice_input_control.js）・読み上げ（voice_output.js）の部品を、CLIタブの画面に繋ぐ。
  * 確定した文は入力欄のカーソル位置に追記し、自動では送信しない。
  * 読み上げのON/OFFは項目をまたいで維持し、ONの時は新しく受け取ったClaudeの応答文のみを読み上げる。
  * 読み上げ中は、読み上げの音を拾わないよう聞き取りを一時停止する。
  */
 
 const CLI_VOICE_MESSAGES = {
-  mic: "音声入力",
-  micListening: "聞き取り停止",
-  micTitle: "音声で指示を入力する（もう一度押すと停止。自動では送信しません）",
-  listening: "聞き取り中...（話した内容は入力欄に追記されます）",
-  interim: (text) => `聞き取り中: ${text}`,
   paused: "読み上げ中のため聞き取りを一時停止しています",
   speak: "読み上げ",
   speakTitle: "Claudeの新しい応答を読み上げる",
@@ -20,14 +15,12 @@ const CLI_VOICE_MESSAGES = {
 
 // 要素ID
 const CLI_VOICE_IDS = { mic: "cli-view-mic", speak: "cli-view-speak", status: "cli-view-voice-status" };
-// 聞き取り中のマイクボタンのクラス
-const CLI_VOICE_LISTENING_CLASS = "listening";
 // 読み上げのON/OFFの保存先
 const CLI_VOICE_OUTPUT_STORAGE_KEY = "claudeTower.cli.voiceOutput";
 // 読み上げ終了から聞き取りを再開するまでの待ち時間（読み上げの音の余韻を拾わないため）
 const CLI_VOICE_RESUME_DELAY_MS = 300;
 
-// 聞き取り・読み上げの部品（項目をまたいで使い回す）
+// 音声入力の操作・読み上げの部品（項目をまたいで使い回す）
 let cliVoice = null;
 
 /**
@@ -35,13 +28,13 @@ let cliVoice = null;
  */
 function renderCliVoiceControlsHtml() {
   return `
-    <button type="button" id="${CLI_VOICE_IDS.mic}" class="subtask-action-button cli-voice-mic" aria-pressed="false">${CLI_VOICE_MESSAGES.mic}</button>
+    ${renderVoiceMicButtonHtml(CLI_VOICE_IDS.mic)}
     <label class="cli-voice-speak" title="${CLI_VOICE_MESSAGES.speakTitle}"><input type="checkbox" id="${CLI_VOICE_IDS.speak}" />${CLI_VOICE_MESSAGES.speak}</label>
   `;
 }
 
 function renderCliVoiceStatusHtml() {
-  return `<p id="${CLI_VOICE_IDS.status}" class="title-status cli-voice-status empty" role="status"></p>`;
+  return renderVoiceStatusHtml(CLI_VOICE_IDS.status);
 }
 
 /**
@@ -53,12 +46,7 @@ function renderCliVoiceStatusHtml() {
 function setupCliVoice(input) {
   const voice = getCliVoice();
   stopCliVoice();
-  voice.textarea = input;
-  input.addEventListener("focus", () => (input.dataset.voiceCaret = "true"));
-  const mic = document.getElementById(CLI_VOICE_IDS.mic);
-  mic.title = voice.input.supported ? CLI_VOICE_MESSAGES.micTitle : voice.input.unsupportedReason;
-  mic.disabled = !voice.input.supported;
-  mic.addEventListener("click", onClickCliVoiceMic);
+  setupVoiceInputControl(voice.control, input);
   const speak = document.getElementById(CLI_VOICE_IDS.speak);
   speak.checked = voice.output.supported && loadCliVoiceOutputEnabled();
   speak.disabled = !voice.output.supported;
@@ -68,12 +56,12 @@ function setupCliVoice(input) {
 
 function getCliVoice() {
   if (cliVoice) return cliVoice;
-  cliVoice = { textarea: null, resumeTimer: null };
-  cliVoice.input = createVoiceInput({
-    onFinal: insertCliVoiceText,
-    onInterim: (text) => setCliVoiceStatus(text ? CLI_VOICE_MESSAGES.interim(text) : cliVoiceListeningText()),
-    onListeningChange: renderCliVoiceMic,
-    onError: (message) => setCliVoiceStatus(message),
+  cliVoice = { resumeTimer: null };
+  cliVoice.control = createVoiceInputControl({
+    ids: CLI_VOICE_IDS,
+    // 聞き取りを始める時は、読み上げを止める
+    onBeforeStart: () => cliVoice.output.stop(),
+    pausedText: CLI_VOICE_MESSAGES.paused,
   });
   cliVoice.output = createVoiceOutput({ onSpeakingChange: onCliVoiceSpeakingChange });
   return cliVoice;
@@ -84,10 +72,9 @@ function getCliVoice() {
  */
 function stopCliVoice() {
   if (!cliVoice) return;
-  cliVoice.input.stop(true);
+  stopVoiceInputControl(cliVoice.control);
   cliVoice.output.stop();
   clearTimeout(cliVoice.resumeTimer);
-  cliVoice.textarea = null;
 }
 
 /**
@@ -96,10 +83,7 @@ function stopCliVoice() {
  * Closeの項目では聞き取りを止める。
  */
 function setCliVoiceEnabled(open) {
-  const mic = document.getElementById(CLI_VOICE_IDS.mic);
-  if (!cliVoice || !mic) return;
-  if (!open) cliVoice.input.stop(true);
-  mic.disabled = !open || !cliVoice.input.supported;
+  setVoiceInputControlEnabled(cliVoice?.control, open);
 }
 
 /**
@@ -113,18 +97,6 @@ function speakCliMessage(message) {
   cliVoice.output.speak(message.content);
 }
 
-// 聞き取りを始める時は、読み上げを止める
-function onClickCliVoiceMic() {
-  const voice = cliVoice;
-  if (!voice) return;
-  if (voice.input.listening) {
-    voice.input.stop();
-    return;
-  }
-  voice.output.stop();
-  voice.input.start();
-}
-
 function onChangeCliVoiceSpeak(event) {
   saveCliVoiceOutputEnabled(event.target.checked);
   if (!event.target.checked) cliVoice?.output.stop();
@@ -135,53 +107,17 @@ function onChangeCliVoiceSpeak(event) {
  */
 function onCliVoiceSpeakingChange(speaking) {
   const voice = cliVoice;
+  const input = voice.control.input;
   clearTimeout(voice.resumeTimer);
   if (speaking) {
-    voice.input.pause();
-    if (voice.input.listening) setCliVoiceStatus(CLI_VOICE_MESSAGES.paused);
+    input.pause();
+    if (input.listening) setVoiceInputControlStatus(voice.control, CLI_VOICE_MESSAGES.paused);
     return;
   }
   voice.resumeTimer = setTimeout(() => {
-    voice.input.resume();
-    if (voice.input.listening) setCliVoiceStatus(CLI_VOICE_MESSAGES.listening);
+    input.resume();
+    if (input.listening) setVoiceInputControlStatus(voice.control, VOICE_INPUT_CONTROL_MESSAGES.listening);
   }, CLI_VOICE_RESUME_DELAY_MS);
-}
-
-/**
- * 確定した文を入力欄に追記する
- *
- * 入力欄を操作済みならカーソル位置に、未操作なら末尾に追記する。
- * 下書きの保存はinputイベントで行われるため、イベントを発火する。
- */
-function insertCliVoiceText(text) {
-  const input = cliVoice?.textarea;
-  if (!input || !input.isConnected || input.readOnly) return;
-  const useCaret = input.dataset.voiceCaret === "true";
-  const start = useCaret ? input.selectionStart : input.value.length;
-  const end = useCaret ? input.selectionEnd : input.value.length;
-  input.setRangeText(text, start, end, "end");
-  input.dataset.voiceCaret = "true";
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-function renderCliVoiceMic(listening) {
-  const mic = document.getElementById(CLI_VOICE_IDS.mic);
-  if (mic) {
-    mic.classList.toggle(CLI_VOICE_LISTENING_CLASS, listening);
-    mic.setAttribute("aria-pressed", String(listening));
-    mic.textContent = listening ? CLI_VOICE_MESSAGES.micListening : CLI_VOICE_MESSAGES.mic;
-  }
-  setCliVoiceStatus(listening ? CLI_VOICE_MESSAGES.listening : "");
-}
-
-function cliVoiceListeningText() {
-  if (!cliVoice?.input.listening) return "";
-  return cliVoice.input.paused ? CLI_VOICE_MESSAGES.paused : CLI_VOICE_MESSAGES.listening;
-}
-
-function setCliVoiceStatus(text) {
-  const status = document.getElementById(CLI_VOICE_IDS.status);
-  if (status) status.textContent = text;
 }
 
 // 保存できない環境（プライベートモード等）では、OFFとして扱い保存しない

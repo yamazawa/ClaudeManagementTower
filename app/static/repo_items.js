@@ -70,11 +70,14 @@ function isSectionHiddenByTab(sectionId) {
  * タブを切り替える
  *
  * 表示中のタブの対象のペインのみ表示する。
- * CLI・Ideaのタブでは、MRステータスフィルタの選択を外し、一覧を取得し直す。
+ * CLI・Ideaのタブでは、MRステータスフィルタの選択を外してMR内容の聞き取りを止め、一覧を取得し直す。
  */
 function selectRepoItemTab(tab) {
   currentRepoItemTab = tab;
-  if (isRepoItemKind(tab)) clearMrStatusFilter();
+  if (isRepoItemKind(tab)) {
+    clearMrStatusFilter();
+    stopMrVoiceInput();
+  }
   document.querySelectorAll(".repo-item-switch-button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === tab)));
   document.querySelectorAll(".repo-item-panel").forEach((p) => (p.hidden = p.dataset.kind !== tab));
   REPO_ITEM_ISSUE_SECTION_IDS.forEach((id) => applySectionShown(document.getElementById(id)));

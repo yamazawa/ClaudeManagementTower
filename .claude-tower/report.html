@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー①</title>
+<title>実行レポート：#291 IssueタブのMR内容の指示入力欄で音声入力ができるようにするー①</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
@@ -13,61 +13,75 @@ ol li, ul li { margin-bottom: 2px; }
 </style>
 </head>
 <body>
-<h1>実行レポート：CLIタブで作成したMRのカード表示と実装実行ボタンへの移動</h1>
+<h1>実行レポート：MR内容の指示入力欄の音声入力</h1>
 
 <h2>1. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにする</td></tr>
-<tr><th>サブタスク</th><td>CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー①（PR #294）</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-422150b0-subtask-1</code></td></tr>
+<tr><th>Issue</th><td>#291 IssueタブのMR内容の指示入力欄で音声入力ができるようにする</td></tr>
+<tr><th>サブタスク</th><td>IssueタブのMR内容の指示入力欄で音声入力ができるようにするー①</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-f06d6f98-subtask-1</code></td></tr>
+<tr><th>範囲</th><td>画面側（<code>app/static</code>配下）とテストのみ。サーバー側は変更なし。</td></tr>
 </table>
 
 <h2>2. 実装結果の要約</h2>
-<p class="ok">成功（ブラウザでの実画面確認は未実施。人間による確認待ち）</p>
+<p class="ok">成功（実機のマイクの確認は未実施。人間による確認待ち）</p>
 <ul>
-<li>作成記録<code>cli_created_mrs</code>に、作成時点の対話の最後の発言ID<code>after_message_id</code>を記録するようにした。</li>
-<li>CLIタブの発言一覧で、その発言の直後に提案カードと同じ見た目のMRカードを表示する。再読込時も同じ位置に表示される。</li>
-<li>カードのボタンと既存の「この対話で作成したMR」一覧ボタンは、Issueタブで該当MRを開き、実装実行ボタンまでスクロールしてフォーカスする。</li>
+<li>CLIタブの音声入力の操作（マイクボタン・聞き取りの開始/停止・入力欄への追記・状態表示）を共通部品<code>voice_input_control.js</code>に切り出した。</li>
+<li>MR内容の指示入力欄の操作ボタンの並びに「音声入力」ボタンを、その下に聞き取り中の状態表示を追加した。</li>
+<li>入力欄が読み取り専用の時はマイクを無効にして聞き取りを止める。MRの切り替え・Issueタブから離れる時も止める。</li>
+<li>自動の送信・実行、読み上げは行わない。</li>
 </ul>
 
-<h2>3. 実施した変更と主な変更ファイル</h2>
+<h2>3. 実施した変更</h2>
 <table>
 <tr><th>No.</th><th>ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td><code>core/models.py</code></td><td><code>CliCreatedMr.after_message_id</code>（NULL許容、<code>cli_messages.id</code>への外部キー）を追加。</td></tr>
-<tr><td>2</td><td><code>core/db.py</code></td><td><code>ADDED_COLUMNS</code>に後付け列を追加（既存DBに列追加のみ、データは消さない）。</td></tr>
-<tr><td>3</td><td><code>core/cli_created_mrs.py</code></td><td>記録時にその対話の発言IDの最大値を保存。一覧の応答に<code>after_message_id</code>を追加。</td></tr>
-<tr><td>4</td><td><code>app/static/app.js</code></td><td><code>openCreatedSubtask</code>に<code>{ focusExecute }</code>を追加。<code>showSubtaskExecuteButton</code>で実装実行ボタン（<code>data-action="execute"</code>）を画面中央へスクロールしてフォーカス。ボタンが無い状態のMRは従来どおり入力欄へ。</td></tr>
-<tr><td>5</td><td><code>app/static/cli_view.js</code></td><td>発言要素に<code>data-message-id</code>を付与。<code>placeCliCreatedMrCards</code>／<code>insertAfterCliMessage</code>／<code>createCliCreatedMrCard</code>を追加。<code>openCliCreatedMr</code>を実装実行ボタンへの移動に変更。</td></tr>
-<tr><td>6</td><td><code>tests/test_cli_session.py</code>・<code>tests/test_db.py</code></td><td>カード位置の記録・後付け列追加のテストを追加。既存テストの期待値を更新。</td></tr>
+<tr><td>1</td><td><code>app/static/voice_input_control.js</code>（新規）</td><td>共通部品。<code>createVoiceInputControl</code>・<code>setupVoiceInputControl</code>・<code>stopVoiceInputControl</code>・<code>setVoiceInputControlEnabled</code>・<code>insertVoiceInputText</code>、マイクボタン・状態表示のHTML。文言は先頭の<code>VOICE_INPUT_CONTROL_MESSAGES</code>に集約。</td></tr>
+<tr><td>2</td><td><code>app/static/cli_voice.js</code></td><td>共通部品を使う形に変更。読み上げのON/OFF・読み上げ中の一時停止（<code>pausedText</code>・<code>onBeforeStart</code>で共通部品に渡す）のみ残した。</td></tr>
+<tr><td>3</td><td><code>app/static/subtask_view.js</code></td><td>マイクボタン・状態表示の追加、<code>setupMrVoiceInput</code>・<code>stopMrVoiceInput</code>の追加。<code>renderSubtaskDetail</code>の先頭で聞き取りを止め、<code>renderSubtaskActions</code>の読み取り専用の判定でマイクの可否を切り替える。</td></tr>
+<tr><td>4</td><td><code>app/static/repo_items.js</code></td><td>CLI・Ideaタブへの切り替え時に<code>stopMrVoiceInput</code>を呼ぶ。</td></tr>
+<tr><td>5</td><td><code>app/static/style.css</code></td><td><code>.cli-voice-mic</code>→<code>.voice-mic</code>、<code>.cli-voice-status</code>→<code>.voice-status</code>、<code>--cli-voice-listening</code>→<code>--voice-listening</code>に共通化。<code>.subtask-action-buttons</code>（<code>display: contents</code>）を追加。</td></tr>
+<tr><td>6</td><td><code>app/static/index.html</code></td><td><code>voice_input_control.js</code>の読み込みを追加（<code>cli_voice.js</code>より前）。</td></tr>
+<tr><td>7</td><td><code>tests/test_voice.py</code></td><td>複数スクリプトの読み込みに対応し、共通部品のテスト6件を追加。</td></tr>
 </table>
-<p>コミット：<code>#293 [CLI作成MR]</code> 作成時点の発言IDを記録する／MRを開いて実装実行ボタンへ移動できるようにする／作成したMRを発言一覧の中にカードで表示する</p>
+<p>コミット：<code>#291 [共通化] 音声入力の操作をCLIタブから共通部品に切り出す</code>／<code>#291 [音声入力] MR内容の指示入力欄にマイクを追加</code>／<code>#291 [音声入力] 音声入力の操作の部品のテストを追加</code></p>
 
-<h2>4. 自律判断した事項・採用理由・前提</h2>
+<h2>4. 自律判断した事項</h2>
 <table>
 <tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
-<tr><td>1</td><td>カード位置は「作成時点のその対話の最後の発言ID」で表す。</td><td>作成処理はツール実行中に走り、発言は逐次DBに記録されるため、その時点の最大IDが直前の発言になる。再読込時も同じIDで同じ位置に復元できる。</td></tr>
-<tr><td>2</td><td>列はNULL許容の後付け列とし、NULL（本変更前の記録）はカードを表示せず上部の一覧のみとする。</td><td>IMPLEMENTATION_PLAN.md 3章No.3の「列追加のみ」の方針に従う。過去分の位置は推定できないため。</td></tr>
-<tr><td>3</td><td>指定の発言がまだ画面に無いカードは、次の取得時に配置する。指定IDの発言が無い場合は、それより前で最後の発言の後に置く。同じ発言の後に複数ある場合は作成順。</td><td>ポーリングで発言を差分取得する既存の仕組みと整合させるため。</td></tr>
-<tr><td>4</td><td>カードは<code>idea-card</code>・<code>idea-card-header</code>・<code>idea-category</code>・<code>idea-title</code>・<code>idea-status</code>・<code>idea-actions</code>・<code>subtask-action-button primary</code>のクラスをそのまま使う。CSSは追加しない。</td><td>「提案カードのスタイルに揃える」指示に対し、既存スタイルの再利用が最も確実なため。</td></tr>
-<tr><td>5</td><td>ボタン文言は「MRを開いて実装実行へ」、カード種別は「MR作成」、右側にIssue番号・PR番号を表示する。</td><td>移動先が分かる文言とした。文言は<code>CLI_VIEW_MESSAGES</code>に集約。</td></tr>
-<tr><td>6</td><td>実装実行ボタンは<code>scrollIntoView({block: "center"})</code>で中央に表示する。</td><td>固定ヘッダーに隠れないようにするため。</td></tr>
+<tr><td>1</td><td>マイクボタンは<code>#subtask-actions</code>の外（同じ<code>.subtask-actions</code>の並び）に置き、<code>#subtask-actions</code>は<code>display: contents</code>の内側の要素にした。</td><td><code>renderSubtaskActions</code>は状態のポーリングのたびに<code>#subtask-actions</code>の中身を描画し直すため、中に置くと聞き取り中の表示・クリック処理が消える。見た目は1列の並びのまま。</td></tr>
+<tr><td>2</td><td>マイクの可否は<code>readOnly</code>と同じ判定（実行のアクションがあるか）で切り替え、busy（操作中・ジョブ実行中）は見ない。</td><td>指示が「399行目付近の読み取り専用の判定」に合わせるとしているため。入力欄が編集可能な間は音声入力も可能とした。</td></tr>
+<tr><td>3</td><td><code>stopVoiceInputControl</code>は入力欄との繋がりを外さない（元の<code>stopCliVoice</code>は<code>textarea=null</code>にしていた）。</td><td>Issueタブから離れて戻った時、MR内容は描画し直されないため、繋がりを外すとマイクを押しても追記されなくなる。追記時に<code>isConnected</code>・<code>readOnly</code>を確認するので、非表示の入力欄には書かれない。CLIタブの動作は変わらない。</td></tr>
+<tr><td>4</td><td>MR側の繋ぎ込みは新規ファイルにせず<code>subtask_view.js</code>に2関数で置いた。</td><td>処理が数行で、添付の繋ぎ込み（<code>setupMrAttachmentForm</code>）と同じ置き方に揃えるため。</td></tr>
+<tr><td>5</td><td>共通の文言（音声入力・聞き取り停止・説明・聞き取り中）は共通部品に移し、CLI固有の「読み上げ中のため一時停止」はcli_voice.jsに残した。</td><td>指示の分担に合わせた。マイクのtitleの「自動では送信しません」はMR内容でも当てはまるため共通とした。</td></tr>
 </table>
 
-<h2>5. 実行したテストと結果</h2>
+<h2>5. 実行したテスト</h2>
 <ul>
-<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">696 passed</span></li>
-<li>追加テスト：<code>test_created_mr_is_placed_after_last_message_of_its_dialog</code>（他の対話の発言・作成後の発言の影響を受けないこと）、<code>test_init_db_adds_after_message_id_to_existing_cli_created_mrs</code>。</li>
-<li><code>node --check</code>で<code>app.js</code>・<code>cli_view.js</code>の構文を確認。</li>
-<li>カード配置ロジック（<code>placeCliCreatedMrCards</code>・<code>insertAfterCliMessage</code>）を簡易DOMスタブで実行し、発言の後への挿入・作成順・未表示発言の待ち合わせ・NULLの非表示を確認（使い捨てスクリプト、未コミット）。</li>
-<li>ブラウザでの実画面確認は未実施（ブラウザ自動操作の環境が無いため）。</li>
+<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">700 passed</span></li>
+<li>追加したテスト（<code>tests/test_voice.py</code>、偽のDOM・音声認識をNode.jsで実行）：マイクの切り替えと状態表示・開始前の処理の呼び出し、末尾とカーソル位置への追記とinputイベント、読み取り専用・非表示の入力欄に追記しないこと、無効化で聞き取りが止まること、停止後に同じ入力欄で再開できること、非対応ブラウザでマイクが無効になること。</li>
+<li>変更したJSの構文確認（<code>node --check</code>）と、index.htmlの全スクリプトを連結した構文解析（グローバル名の重複が無いこと）。</li>
+<li>未実施：ブラウザでの実機確認（マイク・画面表示）。人間が下記手順で確認する。</li>
 </ul>
 
-<h2>6. 残課題、リスク、レビュー時の確認ポイント</h2>
+<h2>6. 実機の確認手順（人間が実施）</h2>
+<ol>
+<li>Chrome・Edgeで管理塔を開き、Issueタブで実行可能な状態（Open等）のMRを選択する。</li>
+<li>指示入力欄の下の実行ボタン等の並びに「音声入力」ボタンがあり、CLIタブと同じ見た目であることを確認する。</li>
+<li>「音声入力」を押してマイクを許可し、ボタンが赤く点滅して「聞き取り停止」に変わり、下に「聞き取り中...」が出ることを確認する。</li>
+<li>話すと途中結果が「聞き取り中: ～」と出て、確定すると入力欄の末尾に追記されることを確認する。入力欄をクリックしてカーソルを置いた後はカーソル位置に追記されることを確認する。</li>
+<li>追記後にページを再読み込みし、下書きとして残っていることを確認する。自動で実行されないことも確認する。</li>
+<li>聞き取り中に別のMRを選択する・CLIタブに切り替える・Issueを切り替えると、聞き取りが止まることを確認する。CLIタブから戻った後にもう一度マイクを押すと追記できることを確認する。</li>
+<li>読み取り専用のMR（Resolved・Merged等）でマイクが無効になることを確認する。聞き取り中に実行し、状態が変わって読み取り専用になった時に聞き取りが止まることを確認する。</li>
+<li>CLIタブで、音声入力・読み上げのON/OFF・読み上げ中の一時停止がこれまで通り動くことを確認する。</li>
+<li>Firefox等の非対応ブラウザで、マイクが無効でtitleに理由が出ることを確認する。</li>
+</ol>
+
+<h2>7. 残課題・リスク・レビュー時の確認ポイント</h2>
 <ul>
-<li>SDKがツール実行の要求と「ツール実行」の発言のどちらを先に処理するかは保証されない。そのため、カードが「ツール実行」の発言の直前に表示される場合がありうる（同じ応答内での1行程度のずれ）。</li>
-<li>ツールの実行結果の発言はMR作成後に記録されるため、カードは「ツール実行」と「実行結果」の間に表示される想定。</li>
-<li>本変更前に作成したMRはカードが表示されない（上部の一覧には表示される）。</li>
-<li>実画面で確認してほしい点：カードの見た目、ボタン押下でIssueタブに切り替わり実装実行ボタンが中央に表示・フォーカスされること、実装実行ボタンが無い状態（実行中・マージ済み等）のMRで入力欄へ移動すること、再読込後も同じ位置に表示されること。</li>
+<li>CSSのクラス名を<code>cli-voice-mic</code>・<code>cli-voice-status</code>から<code>voice-mic</code>・<code>voice-status</code>に改名した。他に参照箇所が無いことは確認済み。</li>
+<li>実行のアクションがある状態でジョブ実行中の場合、入力欄が編集可能なためマイクも有効のまま（判断No.2）。止めるべきならbusyも条件に足す。</li>
+<li>MR内容の状態表示（<code>mr-voice-status</code>）は空の時は非表示。エラー（マイク拒否等）は次に聞き取りを始めるまで表示が残る（CLIタブと同じ）。</li>
+<li>レビュー時の確認ポイント：<code>subtask_view.js</code>の<code>#subtask-actions</code>の入れ子化（判断No.1）、<code>stopVoiceInputControl</code>が繋がりを残す変更（判断No.3）。</li>
 <li>ガイドラインFB：なし。</li>
 </ul>
 </body>

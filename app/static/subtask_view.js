@@ -7,6 +7,9 @@
 // MR内容の添付の要素ID・表示中のMRの添付の部品
 const MR_ATTACHMENT_IDS = attachmentElementIds("mr-attach");
 let mrAttachmentForm = null;
+// MR内容の音声入力の要素ID・音声入力の操作（MRをまたいで使い回す）
+const MR_VOICE_IDS = { mic: "mr-voice-mic", status: "mr-voice-status" };
+let mrVoiceControl = null;
 
 /**
  * MR一覧の表示対象
@@ -234,6 +237,7 @@ function renderSubtaskNumber(s) {
 function renderSubtaskDetail(s) {
   const el = document.getElementById("subtask-detail-body");
   const heading = document.getElementById("subtask-heading");
+  stopMrVoiceInput();
   if (!s) {
     mrAttachmentForm = null;
     heading.textContent = "MR";
@@ -250,7 +254,11 @@ function renderSubtaskDetail(s) {
     <div class="instruction-form">
       ${renderAttachmentFormHtml(MR_ATTACHMENT_IDS)}
       <textarea id="instruction-${s.id}" name="instruction" aria-label="指示内容" placeholder="Claudeへの指示内容を入力してください（添付ファイルはS1、S2などのIDで指定できます）">${escapeHtml(s.instruction)}</textarea>
-      <div id="subtask-actions" class="subtask-actions" data-subtask-id="${s.id}"></div>
+      <div class="subtask-actions">
+        <div id="subtask-actions" class="subtask-action-buttons" data-subtask-id="${s.id}"></div>
+        ${renderVoiceMicButtonHtml(MR_VOICE_IDS.mic)}
+      </div>
+      ${renderVoiceStatusHtml(MR_VOICE_IDS.status)}
     </div>
     <p id="subtask-action-status" class="title-status empty"></p>
     <p class="job-status empty" data-subtask-id="${s.id}"></p>
@@ -259,6 +267,7 @@ function renderSubtaskDetail(s) {
 
   bindDraft(document.getElementById(`instruction-${s.id}`), DRAFT_KINDS.mr, s.id);
   setupMrAttachmentForm(s.id);
+  setupMrVoiceInput(s.id);
   renderSubtaskActions(s);
   setupSubtaskTitleEditing(s.id);
 
@@ -384,7 +393,7 @@ function setJobStatusText(statusEl, text, statusClass = null) {
  * MRの操作ボタンを状態に応じて描画する
  *
  * 操作中・実装の実行中は全ボタンを無効化する。
- * 実装できない状態では指示内容を読み取り専用にする。
+ * 実装できない状態では指示内容を読み取り専用にし、音声入力を止める。
  */
 function renderSubtaskActions(s) {
   const container = document.getElementById("subtask-actions");
@@ -399,6 +408,25 @@ function renderSubtaskActions(s) {
   const textarea = document.getElementById(`instruction-${s.id}`);
   if (textarea) textarea.readOnly = !editable;
   mrAttachmentForm?.setDisabled(!editable || busy);
+  setVoiceInputControlEnabled(mrVoiceControl, editable);
+}
+
+/**
+ * MR内容の指示入力欄の音声入力の初期化
+ *
+ * マイクボタンは実行ボタン等の並びの外に置き、操作ボタンの描画し直しで消えないようにする。
+ * 読み上げは行わない。
+ */
+function setupMrVoiceInput(subtaskId) {
+  mrVoiceControl ??= createVoiceInputControl({ ids: MR_VOICE_IDS });
+  setupVoiceInputControl(mrVoiceControl, document.getElementById(`instruction-${subtaskId}`));
+}
+
+/**
+ * MR内容の聞き取りを止める（MRの切り替え・Issueタブから離れる時）
+ */
+function stopMrVoiceInput() {
+  stopVoiceInputControl(mrVoiceControl);
 }
 
 /**
