@@ -20,7 +20,7 @@ from core.attachments import AttachmentError
 from core.cli_session import CliMessageRole, CliSessionStatus
 from core.cli_created_mrs import record_created_mr
 from core.db import init_db, make_engine
-from core.models import CliSession, Project, Subtask
+from core.models import CliMessage, CliSession, Project, Subtask
 from core.repo_items import ItemState, RepoItemClosed, RepoItemInvalid, RepoItemNotFound
 
 
@@ -168,9 +168,35 @@ def test_get_session_returns_created_mrs_in_created_order(session_factory):
     state = cli_session.get_session(session_id, session_factory=session_factory)
 
     assert state["created_mrs"] == [
-        {"id": 11, "title": "別ー①", "github_issue_number": 8, "github_pr_number": 22},
-        {"id": 10, "title": "題名ー①", "github_issue_number": 7, "github_pr_number": 21},
+        {"id": 11, "title": "別ー①", "github_issue_number": 8, "github_pr_number": 22, "after_message_id": None},
+        {"id": 10, "title": "題名ー①", "github_issue_number": 7, "github_pr_number": 21, "after_message_id": None},
     ]
+
+
+def _add_cli_message(session_factory, cli_session_id: int, content: str) -> int:
+    with session_factory() as session:
+        message = CliMessage(cli_session_id=cli_session_id, role=CliMessageRole.USER, content=content)
+        session.add(message)
+        session.commit()
+        return message.id
+
+
+def test_created_mr_is_placed_after_last_message_of_its_dialog(session_factory):
+    session_id = cli_session.create_session(1, "調査", session_factory=session_factory)["id"]
+    other_id = cli_session.create_session(1, "別件", session_factory=session_factory)["id"]
+    with session_factory() as session:
+        session.add(Subtask(id=10, project_id=1, github_issue_number=7, title="題名ー①", instruction="",
+                            branch_name="b1", github_pr_number=21, lifecycle_state="draft"))
+        session.commit()
+    first_id = _add_cli_message(session_factory, session_id, "MRを作って")
+    _add_cli_message(session_factory, other_id, "別の対話の発言")
+    record_created_mr(session_id, 10, session_factory)
+    _add_cli_message(session_factory, session_id, "作成後の発言")
+
+    state = cli_session.get_session(session_id, after_id=first_id, session_factory=session_factory)
+
+    assert state["created_mrs"][0]["after_message_id"] == first_id
+    assert [m["content"] for m in state["messages"]] == ["作成後の発言"]
 
 
 def test_create_session_rejects_unknown_project(session_factory):
