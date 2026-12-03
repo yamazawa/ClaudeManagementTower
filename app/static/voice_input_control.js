@@ -69,14 +69,13 @@ function setupVoiceInputControl(control, textarea) {
 }
 
 /**
- * 聞き取りを止め、入力欄との繋がりを外す（表示の切り替え・非表示時）
+ * 聞き取りを止める（表示の切り替え・非表示時）
  *
  * 認識中の文は捨てる。
+ * 入力欄との繋がりは残し、同じ入力欄を表示し直した時にそのままマイクボタンで再開できるようにする。
  */
 function stopVoiceInputControl(control) {
-  if (!control) return;
-  control.input.stop(true);
-  control.textarea = null;
+  control?.input.stop(true);
 }
 
 /**

@@ -1497,6 +1497,11 @@ h2 {
   gap: 6px;
 }
 
+/* MR内容の実行ボタン等の並び（マイクボタンと1列に並べる） */
+.subtask-action-buttons {
+  display: contents;
+}
+
 .subtask-action-button {
   font: inherit;
   font-size: 13px;
