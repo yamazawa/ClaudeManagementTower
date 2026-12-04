@@ -68,6 +68,7 @@
   --markdown-quote-border: #c3ccd9;
   --markdown-quote-padding-left: 10px;
   --repo-item-input-min-height: 90px;
+  --instruction-input-min-height: 135px;
   --list-row-limit: 8;
 }
 
@@ -1447,7 +1448,7 @@ h2 {
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  min-height: 270px;
+  min-height: var(--instruction-input-min-height);
   resize: vertical;
 }
 
