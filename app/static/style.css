@@ -994,7 +994,8 @@ section[hidden] {
 - a+b以上：a（一覧系3ペインを縦に積む）｜b
 - 2a+b以上：a（リポジトリ一覧・Issue一覧を縦に積む）｜a｜b
 - 3a+b以上：a｜a｜a｜b
-スマホ型以外は画面の高さに収め、収まらない一覧はペイン内でスクロールする。
+スマホ型以外は画面の高さに収め、収まらない時は列ごとにスクロールする。
+各ペインは内容の高さで表示し、ペイン単位ではスクロールしない。
 幅の余りはbに割り当てる。
 
 縦に積むペインは.pane-stackで囲み、積まない画面幅ではdisplay: contentsで囲みを無くす。
@@ -1019,7 +1020,7 @@ CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
 
 /* 縦に積むペインの囲み
 
-各ペインは内容の高さを上限に、余った高さを均等に分け合う。
+積む画面幅では、囲みが1列となり列ごとにスクロールする。
 */
 .pane-stack {
   display: contents;
@@ -1032,18 +1033,23 @@ CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
     height: calc(100dvh - var(--header-height, 0px) - var(--pane-margin-y) * 2);
   }
 
+  /* 列となるペイン・囲みは、列の高さに収めてスクロールする */
+  #issue-view section,
   .pane-stack-outer {
-    display: grid;
-    grid-auto-rows: minmax(0, auto);
-    gap: var(--pane-gap);
-    min-height: 0;
-  }
-
-  #issue-view section:not([hidden]) {
-    display: flex;
-    flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .pane-stack-outer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pane-gap);
+  }
+
+  /* 積んだペインは内容の高さで表示し、囲みの列でスクロールする */
+  .pane-stack-outer section {
+    flex: none;
+    overflow-y: visible;
   }
 
   #subtask-detail,
@@ -1061,11 +1067,16 @@ CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
     display: contents;
   }
 
+  .pane-stack-outer > section {
+    overflow-y: auto;
+  }
+
   .pane-stack-inner {
-    display: grid;
-    grid-auto-rows: minmax(0, auto);
+    display: flex;
+    flex-direction: column;
     gap: var(--pane-gap);
     min-height: 0;
+    overflow-y: auto;
   }
 
   #repo-item-detail {
@@ -1082,50 +1093,12 @@ CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
     display: contents;
   }
 
+  .pane-stack-outer section {
+    overflow-y: auto;
+  }
+
   #repo-item-detail {
     grid-column: 3 / -1;
-  }
-}
-
-/* スマホ型以外で、一覧の行が収まらない時は一覧部分のみスクロールする
-
-ペインの見出し・作成欄・フィルタは常に表示したままにする。
-一覧以外が収まらない時は、ペイン全体をスクロールする。
-*/
-@media (min-width: 908px) {
-  #issue-view .section-title-row {
-    flex: none;
-  }
-
-  #repo-panel,
-  .repo-item-panel,
-  #subtask-panel {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  #repo-panel .fold-block,
-  #subtask-panel .fold-block {
-    flex: none;
-  }
-
-  #repo-panel .fold-block:last-child:not(.collapsed),
-  #subtask-panel .fold-block:last-child:not(.collapsed) {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  #project-list-items,
-  #issue-list-items,
-  .repo-item-list,
-  #subtask-list-container {
-    flex: 0 1 auto;
-    min-height: 0;
-    overflow-y: auto;
   }
 }
 
