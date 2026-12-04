@@ -32,6 +32,7 @@ from core.job_queue import (
 from core.models import ExecutionJob, Project, Subtask
 from core.rate_limits import blocked_until, is_rate_limit_error, record_rate_limit
 from core.reports import save_report
+from core.review_points import load_review_points, save_review_points
 from worker.heartbeat import run_with_heartbeat
 from worker.idea_runner import process_idea_job
 from worker.time_limit import ClaudeTimeoutError, run_with_time_limit
@@ -82,6 +83,8 @@ def _finalize_success(
     html_path = save_report(job_id, worktree_path, summary=result_text or "")
     if html_path is None:
         record_event(job_id, event_type="warning", content=".claude-tower/report.htmlが見つからない")
+    else:
+        save_review_points(job_id, load_review_points(worktree_path))
 
     if not subtask.github_pr_number:
         return ExecutionJobStatus.SUCCEEDED, None

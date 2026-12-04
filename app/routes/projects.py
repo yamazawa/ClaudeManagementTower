@@ -25,6 +25,7 @@ from core.merge_queue import latest_merge_summary
 from core.models import ExecutionJob, Project, Report, Subtask
 from core.mr_naming import compose_mr_title, split_mr_title
 from core.repo_catalog import describe_repo
+from core.review_points import count_unchecked_review_points
 from core.repo_setup import (
     RepoSetupError,
     RepoValidationError,
@@ -327,6 +328,14 @@ def close_project_issue(project_id: int, number: int):
         except GitHubClientError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return {"number": number, "state": "CLOSED"}
+
+
+@router.get("/{project_id}/issues/{number}/unchecked-review-points")
+def get_issue_unchecked_review_points(project_id: int, number: int):
+    """Issueクローズ前の確認用に、MRの未チェックの確認項目数を返す"""
+    with SessionLocal() as session:
+        project = get_project_or_404(session, project_id)
+        return {"count": count_unchecked_review_points(session, project.id, number)}
 
 
 @router.post("/{project_id}/issues/{number}/reopen")
