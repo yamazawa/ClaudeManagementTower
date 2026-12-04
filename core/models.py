@@ -167,6 +167,23 @@ class Report(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class ReviewPoint(Base):
+    """実行レポートのレビュー時の確認項目
+
+    レポートとは別にClaudeが出力した項目を保存し、MR内容にチェックボックスで表示する。
+    positionは表示順、checkedは利用者が確認済みにしたかを表す。
+    """
+
+    __tablename__ = "review_points"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("execution_jobs.id"))
+    position: Mapped[int]
+    text: Mapped[str]
+    checked: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class IdeaSession(Base):
     """リポジトリ表示のIdeaタブの項目
 

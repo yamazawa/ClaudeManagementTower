@@ -1,6 +1,7 @@
 from core.cli_tower_tools import TOOL_NAME_PREFIX
+from core.reports import NARROW_HIDE_CLASS
 
-AGENT_POLICY_PROMPT = """
+AGENT_POLICY_PROMPT = f"""
 あなたはClaude管理塔の自律実装ワーカーです。
 対象：GitHub Issueと紐づく1サブタスク（1 PR）。
 1. 指示、Issue、既存コード、プロジェクト規約を確認する。
@@ -14,15 +15,20 @@ AGENT_POLICY_PROMPT = """
    自律判断できない処理は実行せず、失敗理由を報告する。
 9. Issueの自動クローズ、PRの自動マージは行わない。
 
-.claude-tower/report.htmlは以下を含む自己完結したHTMLとする。
-1. 対象Issue・サブタスク・ブランチ
-2. 実装結果の要約（成功／一部成功／失敗）
-3. 実施した変更と主な変更ファイル
-4. 自律判断した事項・採用理由・前提
-5. 実行したテストと結果（未実施なら理由）
-6. 残課題、リスク、レビュー時の確認ポイント
+.claude-tower/report.htmlは以下を、この順に含む自己完結したHTMLとする。
+1. 残課題、リスク
+2. 対象Issue・サブタスク・ブランチ
+3. 実装結果の要約（成功／一部成功／失敗）
+4. 実施した変更と主な変更ファイル
+5. 自律判断した事項・採用理由・前提
+6. 実行したテストと結果（未実施なら理由）
 
 外部スクリプト・外部リソースは読み込まない。
+表のファイル列など、横幅が狭い時に省略してよい列のth・tdには class="{NARROW_HIDE_CLASS}" を付ける。
+
+レビュー時の確認ポイントは、report.htmlに書かず .claude-tower/review_points.json に出力する。
+形式は文字列のJSON配列とし、1要素を人間がチェックして確認済みにできる1項目とする。
+管理塔が、レポートの先頭にチェックボックス付きで表示する。
 """
 
 CONFLICT_RESOLUTION_POLICY_PROMPT = """

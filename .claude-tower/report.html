@@ -2,69 +2,80 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー②</title>
+<title>実行レポート：#299 実行レポート改善ー①</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
 th { background: #f3f3f3; } .ok { color: #1a7f37; font-weight: bold; }
-code { background: #f3f3f3; padding: 1px 4px; }
-ol li, ul li { margin-bottom: 2px; }
+code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
+@media (max-width: 600px) { .narrow-hide { display: none; } }
 </style>
 </head>
 <body>
-<h1>実行レポート：MR内容から作成元のCLIへ移動できるようにする</h1>
+<h1>実行レポート：実行レポート改善ー①</h1>
 
-<h2>1. 対象</h2>
+<h2>1. 残課題、リスク</h2>
+<ul>
+<li>既存（本変更より前）のレポートには確認ポイントのチェックボックスは出ません。今回のレポートも実行中の管理塔は旧コードのため、下記の確認ポイントはHTML内に記載しています。</li>
+<li>Claudeが再実行時に<code>review_points.json</code>を更新しなかった場合、前回の項目が新ジョブの項目として未チェックで再登録されます（report.htmlも同様の性質）。</li>
+<li>チェック状態は最新ジョブ単位です。MRを再実行すると新しい項目が未チェックで作られ、前回のチェックは引き継ぎません。</li>
+<li>Issueクローズ時の警告は確認文のみで、サーバー側でクローズを拒否はしません（指示どおり確認メッセージ）。</li>
+<li>DBに新テーブル<code>review_points</code>が追加されます（create_allで自動作成、既存データへの影響なし）。</li>
+</ul>
+<h3>レビュー時の確認ポイント</h3>
+<ul>
+<li>管理塔を再起動後、新規に実行したMRで、レポートの上に「レビュー時の確認ポイント」がチェックボックス付きで表示されること。</li>
+<li>チェックを付け外ししてMRを選び直しても、チェック状態が保持されること。</li>
+<li>MR内容の幅を狭くした時（600px以下）、変更ファイル表のファイル列が隠れること（本レポートの表でも確認できます）。</li>
+<li>未チェックの項目があるIssueをClose（見出し・一覧の両方）した時、件数付きの警告が確認文に出ること。</li>
+<li>新しいレポートで「残課題、リスク」が先頭に来ていること。</li>
+</ul>
+
+<h2>2. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにする</td></tr>
-<tr><th>サブタスク</th><td>CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー②（PR #298）</td></tr>
-<tr><th>指示</th><td>逆に MR から作った 元の cli にも飛べるようにしといて欲しい</td></tr>
-<tr><th>ブランチ</th><td><code>issue-293-subtask-2</code></td></tr>
+<tr><th>Issue</th><td>#299</td></tr>
+<tr><th>サブタスク</th><td>実行レポート改善ー①（PR #300）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-c9b0f5c5-subtask-1</code></td></tr>
 </table>
 
-<h2>2. 実装結果の要約</h2>
-<p class="ok">成功（自動テストは全件成功。実ブラウザでの画面確認は未実施）</p>
+<h2>3. 実装結果の要約</h2>
+<p class="ok">成功（自動テストのみ。実画面での確認は未実施）</p>
 <ul>
-<li>CLIタブの対話で作成したMRのMR内容に、「作成元のCLI」のリンクを表示する。</li>
-<li>リンクを押すとCLIタブに切り替えて作成元の対話を開き、発言一覧の中のそのMRのカードまでスクロールしてカードのボタンにフォーカスする。</li>
-<li>CLIで作成していないMRにはリンクを表示しない。</li>
+<li>①横幅600px以下で、<code>class="narrow-hide"</code>を付けた列を隠す共通スタイルを、レポート応答に管理塔が差し込むようにした。Claudeにはファイル列へこのクラスを付けるよう指示する。</li>
+<li>②レポートの項目順を変更し、「残課題、リスク」を先頭にした。確認ポイントはレポートの外（iframeの上）に表示されるため、MR内容で最初に目に入る。</li>
+<li>③確認ポイントをHTMLから分離し、<code>.claude-tower/review_points.json</code>に出力させるようにした。管理塔がDBに保存し、チェックボックス付きで表示・保存する。Issueを閉じる時、未チェック項目があれば件数付きの警告を確認文に添える。</li>
 </ul>
 
-<h2>3. 実施した変更と主な変更ファイル</h2>
+<h2>4. 実施した変更と主な変更ファイル</h2>
 <table>
-<tr><th>ファイル</th><th>変更内容</th></tr>
-<tr><td><code>core/cli_created_mrs.py</code></td><td><code>created_from_cli_sessions</code>を追加。MRごとの作成元の対話（ID・名前）を返す。</td></tr>
-<tr><td><code>app/routes/projects.py</code></td><td>IssueのMR一覧（<code>/issues/{n}/subtasks</code>・Issue詳細）の各MRに<code>cli_session</code>（無ければnull）を追加。</td></tr>
-<tr><td><code>app/static/subtask_view.js</code></td><td>MR内容の指示入力欄の上に作成元のCLIへのリンクを表示。</td></tr>
-<tr><td><code>app/static/cli_view.js</code></td><td><code>openMrOriginCliSession</code>を追加。対話を取得してCLIタブで選択し、表示後にMRのカードへ移動する。</td></tr>
-<tr><td><code>app/static/style.css</code></td><td>リンク行の余白（見た目はCLI側の「この対話で作成したMR」のリンクと共通）。</td></tr>
-<tr><td><code>tests/test_issue_routes.py</code></td><td>作成元の対話を返すテストを追加。</td></tr>
+<tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
+<tr><td>1</td><td class="narrow-hide"><code>core/reports.py</code>, <code>app/routes/jobs.py</code></td><td>レポート応答のhead末尾に、narrow-hideを幅600px以下で隠すスタイルを差し込む。</td></tr>
+<tr><td>2</td><td class="narrow-hide"><code>core/claude_prompts.py</code></td><td>項目順の変更（残課題・リスクが先頭）、narrow-hideの指定、確認ポイントのJSON出力を指示。</td></tr>
+<tr><td>3</td><td class="narrow-hide"><code>core/models.py</code>, <code>core/review_points.py</code></td><td>確認ポイントのテーブル追加と、読込（件数・文字数制限付き）・保存・チェック更新・未チェック数集計。</td></tr>
+<tr><td>4</td><td class="narrow-hide"><code>worker/main.py</code></td><td>レポート保存時に確認ポイントも保存。</td></tr>
+<tr><td>5</td><td class="narrow-hide"><code>app/routes/jobs.py</code>, <code>app/routes/projects.py</code></td><td>確認ポイント取得・チェック更新API、Issueの未チェック数API。</td></tr>
+<tr><td>6</td><td class="narrow-hide"><code>app/static/review_points.js</code> ほか</td><td>レポートの上にチェックボックス一覧を表示、Issueクローズ時の警告。</td></tr>
+<tr><td>7</td><td class="narrow-hide"><code>IMPLEMENTATION_PLAN.md</code></td><td>1.4章に採用方式と設計書の項目順からの変更を追記。</td></tr>
+<tr><td>8</td><td class="narrow-hide"><code>tests/test_review_points.py</code></td><td>新規テスト12件。</td></tr>
 </table>
-<p>コミット：<code>c19416c</code>（API）、<code>6a7b35c</code>（画面）</p>
 
-<h2>4. 自律判断した事項・採用理由・前提</h2>
-<ul>
-<li><b>作成元の情報はMR一覧のAPIに含める</b>：MR内容は既にMR一覧の応答から描画しているため、追加の問い合わせ無しでリンクを出せる。対話の名前は名前変更を反映するため対話の行から取る。</li>
-<li><b>同じMRに記録が複数ある場合は最初の対話</b>：通常は1件だが、念のため最初に作成した対話を作成元とした。</li>
-<li><b>移動先はMRのカード</b>：前サブタスク（①）で発言一覧に作成時点のカードを表示しているため、その位置へスクロールし、①の「Issue→MRの実装実行ボタンへフォーカス」と対になるようカードのボタンにフォーカスする。作成時点の発言の記録が無い古いMRはカードが無いため、対話を開くのみ。</li>
-<li><b>Closeの対話も開ける</b>：CLI一覧のフィルタを対話のOpen・Closeに合わせてから選択する（フィルタ外だと一覧の再取得で選択が外れるため）。</li>
-<li><b>対話の取得はクリック時に行う</b>：状態（応答中・Open/Close）を最新にするため。取得失敗・別リポジトリの対話の場合はアラートを出して移動しない。</li>
-</ul>
+<h2>5. 自律判断した事項・採用理由・前提</h2>
+<table>
+<tr><th>No.</th><th>判断</th><th>理由</th></tr>
+<tr><td>1</td><td>確認ポイントはHTMLから出し、JSONで受け取って管理塔が描画する。</td><td>レポートはスクリプト不可・同一オリジン不可のiframe（設計書の確定事項）のため、HTML内のチェックボックスは状態を保存できない。</td></tr>
+<tr><td>2</td><td>狭幅時の非表示は、管理塔が共通CSSを差し込み、Claudeはクラスを付けるだけにする。</td><td>Claudeが毎回メディアクエリを書く方式より閾値の統一・変更が容易。CSPはインラインstyleを許可済み。</td></tr>
+<tr><td>3</td><td>閾値は600px（iframe内の幅）。</td><td>S1の表示幅（約420px）で確実に効き、PC表示の内容ペインでは表示される幅。</td></tr>
+<tr><td>4</td><td>未チェック判定は各MRの最新ジョブの項目のみ、マージせずクローズしたMRは除外。</td><td>画面に表示している項目と一致させるため。</td></tr>
+<tr><td>5</td><td>警告は既存の確認ダイアログに件数を添える形にした。</td><td>指示が「確認メッセージを表示」のため。見出し・一覧どちらのCloseボタンでも同じ動作。</td></tr>
+<tr><td>6</td><td>HTMLの「残課題、リスク」を先頭にし、確認ポイントはHTMLに書かせない。</td><td>確認ポイントはiframeの上に表示されるため、重複を避けつつ確認項目が最初に見える。</td></tr>
+</table>
 
-<h2>5. 実行したテストと結果</h2>
+<h2>6. 実行したテストと結果</h2>
 <ul>
-<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">703 passed</span></li>
-<li>追加テスト：<code>test_get_issue_subtasks_includes_origin_cli_session</code>（作成元の対話・名前変更の反映・複数記録時は最初・CLI以外のMRはNone）</li>
-<li><code>node --check</code>で編集したJSの構文確認：成功</li>
-<li>画面操作の確認：<b>未実施</b>（worktree内にブラウザ自動操作の環境が無いため）</li>
-</ul>
-
-<h2>6. 残課題・リスク・レビュー時の確認ポイント</h2>
-<ul>
-<li>実画面で、MR内容の「作成元のCLI」リンク → CLIタブで対話が開き、カードまでスクロールされることを確認してください（PC・スマホ両方）。</li>
-<li>カードへのスクロール後に、画像付き発言などの読み込みで位置がずれる可能性があります（初回表示時の1回のみスクロール）。</li>
-<li>Ideaタブから作成したMRには作成元リンクはありません（今回の指示範囲外）。</li>
+<li><code>.venv/Scripts/python.exe -m pytest -q</code>：714 passed。</li>
+<li>変更したJSファイルの構文チェック（<code>node --check</code>）：問題なし。</li>
+<li>実画面での表示確認：未実施（稼働中の管理塔に影響するため）。</li>
 </ul>
 </body>
 </html>
