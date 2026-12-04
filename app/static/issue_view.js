@@ -266,10 +266,13 @@ function onClickIssueToggle() {
  * 表示中Issueの場合は見出しに結果を表示し、それ以外は失敗時のみ通知する。
  * 成否に関わらず一覧を再取得してボタンの状態を戻す。
  * 一覧の再取得が終わるまで更新中を表示する。
+ * 閉じる時は、MRに未チェックの確認項目があれば確認文に警告を添える。
  */
 async function toggleIssue(number, isOpen, button) {
   const verb = isOpen ? "閉じ" : "再開し";
-  if (!confirm(`Issue #${number} を${verb}ますか？`)) return;
+  const warning = isOpen ? await fetchUncheckedReviewPointsWarning(currentProjectId, number) : "";
+  const question = `Issue #${number} を${verb}ますか？`;
+  if (!confirm(warning ? `${warning}\n${question}` : question)) return;
   await runBusyAction(async () => {
     await postIssueToggle(number, isOpen, button, verb);
     await reloadIssues();
