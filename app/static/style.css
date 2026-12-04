@@ -876,6 +876,7 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
 #repo-panel[hidden],
 .repo-item-panel[hidden],
 #issue-list-placeholder[hidden],
+#subtask-panel[hidden],
 section[hidden] {
   display: none;
 }
@@ -926,14 +927,6 @@ section[hidden] {
   border-color: var(--accent);
   background: var(--accent);
   font-weight: bold;
-}
-
-/* CLI・Ideaの項目の内容
-
-Issue内容・MR内容のペインの2列分の幅で表示する。
-*/
-#repo-item-detail {
-  grid-column: span 2;
 }
 
 /* 選択切替・操作の更新待ち表示
@@ -995,16 +988,145 @@ Issue内容・MR内容のペインの2列分の幅で表示する。
 
 /* メイン画面のペイン配置
 
-リポジトリ一覧・Issue一覧・Issue内容・MR内容を左から順に並べる。
-狭い画面では同じ順で縦に並べる。
+一覧系のペイン（リポジトリ一覧・Issue一覧・Issue内容）を幅a、内容のペイン（MR内容・CLI・Ideaの内容）を幅bとする。
+画面幅に応じて、以下の4通りに切り替える。
+- a+b未満：スマホ型（全ペインを縦に並べ、画面全体をスクロールする）
+- a+b以上：a（一覧系3ペインを縦に積む）｜b
+- 2a+b以上：a（リポジトリ一覧・Issue一覧を縦に積む）｜a｜b
+- 3a+b以上：a｜a｜a｜b
+スマホ型以外は画面の高さに収め、収まらない一覧はペイン内でスクロールする。
+幅の余りはbに割り当てる。
+
+縦に積むペインは.pane-stackで囲み、積まない画面幅ではdisplay: contentsで囲みを無くす。
+CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
+切替幅はメディアクエリで変数を使えないため、各@mediaに次の式の値を直接書く。
+- 2列：a + b + gap + padding×2
+- 3列：a×2 + b + gap×2 + padding×2
+- 4列：a×3 + b + gap×3 + padding×2
 */
 #issue-view {
+  --pane-a-width: 300px;
+  --pane-b-width: 560px;
+  --pane-gap: 16px;
+  --pane-margin-y: 20px;
+  --pane-padding-x: 16px;
   display: grid;
-  grid-template-columns: minmax(0, 15fr) minmax(0, 22fr) minmax(0, 24fr) minmax(0, 39fr);
-  gap: 16px;
-  max-width: 1440px;
-  margin: 20px auto;
-  padding: 0 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pane-gap);
+  margin: var(--pane-margin-y) 0;
+  padding: 0 var(--pane-padding-x);
+}
+
+/* 縦に積むペインの囲み
+
+各ペインは内容の高さを上限に、余った高さを均等に分け合う。
+*/
+.pane-stack {
+  display: contents;
+}
+
+@media (min-width: 908px) {
+  #issue-view {
+    grid-template-columns: var(--pane-a-width) minmax(var(--pane-b-width), 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100dvh - var(--header-height, 0px) - var(--pane-margin-y) * 2);
+  }
+
+  .pane-stack-outer {
+    display: grid;
+    grid-auto-rows: minmax(0, auto);
+    gap: var(--pane-gap);
+    min-height: 0;
+  }
+
+  #issue-view section:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #subtask-detail,
+  #repo-item-detail {
+    grid-column: -2;
+  }
+}
+
+@media (min-width: 1224px) {
+  #issue-view {
+    grid-template-columns: repeat(2, var(--pane-a-width)) minmax(var(--pane-b-width), 1fr);
+  }
+
+  .pane-stack-outer {
+    display: contents;
+  }
+
+  .pane-stack-inner {
+    display: grid;
+    grid-auto-rows: minmax(0, auto);
+    gap: var(--pane-gap);
+    min-height: 0;
+  }
+
+  #repo-item-detail {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (min-width: 1540px) {
+  #issue-view {
+    grid-template-columns: repeat(3, var(--pane-a-width)) minmax(var(--pane-b-width), 1fr);
+  }
+
+  .pane-stack-inner {
+    display: contents;
+  }
+
+  #repo-item-detail {
+    grid-column: 3 / -1;
+  }
+}
+
+/* スマホ型以外で、一覧の行が収まらない時は一覧部分のみスクロールする
+
+ペインの見出し・作成欄・フィルタは常に表示したままにする。
+一覧以外が収まらない時は、ペイン全体をスクロールする。
+*/
+@media (min-width: 908px) {
+  #issue-view .section-title-row {
+    flex: none;
+  }
+
+  #repo-panel,
+  .repo-item-panel,
+  #subtask-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  #repo-panel .fold-block,
+  #subtask-panel .fold-block {
+    flex: none;
+  }
+
+  #repo-panel .fold-block:last-child:not(.collapsed),
+  #subtask-panel .fold-block:last-child:not(.collapsed) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  #project-list-items,
+  #issue-list-items,
+  .repo-item-list,
+  #subtask-list-container {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
 section {
@@ -1664,15 +1786,4 @@ Issue名・区切り文字・MR固有名を1行に並べる。
 #subtask-action-status,
 .repo-item-action-status {
   margin: 6px 0 0;
-}
-
-@media (max-width: 680px) {
-  /* 長いタイトルで列が広がらないよう、列幅の下限を0にする */
-  #issue-view {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  #repo-item-detail {
-    grid-column: auto;
-  }
 }
