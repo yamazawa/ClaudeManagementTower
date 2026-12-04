@@ -6,8 +6,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.routes import projects
 from core import issue_mr_creation
+from core.cli_created_mrs import record_created_mr
 from core.db import init_db, make_engine
-from core.models import Project, Subtask
+from core.models import CliSession, Project, Subtask
 from core.repo_setup import NewRepo, RepoSetupError
 
 
@@ -232,6 +233,27 @@ def test_get_issue_subtasks_returns_db_states(session_factory):
     assert [(s["lifecycle_state"], s["pr_url"]) for s in subtasks] == [
         ("resolved", "https://github.com/owner/repo/pull/9")
     ]
+
+
+def test_get_issue_subtasks_includes_origin_cli_session(session_factory):
+    _add_subtasks(session_factory, 5, ["draft", "draft"])
+    with session_factory() as session:
+        session.add_all(
+            [
+                CliSession(id=3, project_id=1, title="調査", status="idle"),
+                CliSession(id=4, project_id=1, title="後の対話", status="idle"),
+            ]
+        )
+        session.commit()
+    record_created_mr(3, 1, session_factory)
+    record_created_mr(4, 1, session_factory)
+    with session_factory() as session:
+        session.get(CliSession, 3).title = "名前変更後"
+        session.commit()
+
+    subtasks = projects.get_issue_subtasks(1, 5)
+
+    assert [s["cli_session"] for s in subtasks] == [{"id": 3, "title": "名前変更後"}, None]
 
 
 def test_get_issue_subtasks_unknown_project(session_factory):

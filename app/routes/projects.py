@@ -7,6 +7,7 @@ from sqlalchemy import case, func
 
 from app.routes import error_messages as messages
 from app.routes.lookups import get_project_or_404
+from core.cli_created_mrs import created_from_cli_sessions
 from core.db import SessionLocal
 from core.deploy import is_deploy_defined, is_deploy_running
 from core.github_client import (
@@ -269,6 +270,7 @@ def _subtask_summaries(session, project: Project, number: int) -> list[dict]:
     """IssueのMR一覧
 
     deployingは画面でDeployingを導出するため、リポジトリのデプロイ実行中かを返す。
+    cli_sessionはCLIタブの対話の中で作成したMRの作成元の対話（無ければNone）。
     """
     subtasks = (
         session.query(Subtask)
@@ -277,6 +279,7 @@ def _subtask_summaries(session, project: Project, number: int) -> list[dict]:
         .all()
     )
     deploying = is_deploy_running(project.id)
+    origins = created_from_cli_sessions(session, [s.id for s in subtasks])
     return [
         {
             "id": s.id,
@@ -292,6 +295,7 @@ def _subtask_summaries(session, project: Project, number: int) -> list[dict]:
             "latest_job": _latest_job_summary(session, s.id),
             "latest_merge": latest_merge_summary(session, s.id),
             "deploying": deploying,
+            "cli_session": origins.get(s.id),
         }
         for s in subtasks
     ]
