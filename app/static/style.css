@@ -620,6 +620,11 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   display: none;
 }
 
+/* MR内容の作成元のCLIへのリンク（指示内容の入力欄の上） */
+.mr-origin {
+  margin: 0 0 8px;
+}
+
 .cli-created-mrs-title {
   margin: 0;
   color: var(--muted);

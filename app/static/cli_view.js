@@ -9,6 +9,7 @@
  * 添付の一覧は送信済み・未送信を色分けし、絞り込んで表示する。
  * 範囲外の操作の許可の問い合わせは、状態表示の下に表示して回答を受け付ける。
  * 対話の中で作成したMRは、発言一覧の上にリンクの一覧で表示し、IssueタブのMRへ移動させる。
+ * 逆にMR内容からは、作成元の対話を開いてMRのカードへ移動させる。
  * 入力欄の内容は、送信前でも下書きとして項目ごとに保存する。
  * 音声入力と応答の読み上げはcli_voice.jsで行う。
  */
@@ -59,6 +60,9 @@ const CLI_VIEW_MESSAGES = {
   createdMrCardKind: "MR作成",
   createdMrCardNumbers: (mr) => `Issue #${mr.github_issue_number}${mr.github_pr_number ? ` / PR #${mr.github_pr_number}` : ""}`,
   createdMrCardOpen: "MRを開いて実装実行へ",
+  originLabel: "作成元のCLI",
+  originTooltip: "CLIタブでこのMRを作成した対話を開き、MRのカードへ移動する",
+  originOpenFailed: "作成元のCLIを開けませんでした",
 };
 
 // 添付の要素ID
@@ -77,6 +81,8 @@ const CLI_ATTACHMENT_ROW_CLASSES = { sent: "attachment-row-sent", unsent: "attac
 // 表示中の対話（item・表示済みの最終発言ID・状態・添付の部品）
 let cliViewState = null;
 let cliViewPollTimer = null;
+// 次に表示する対話で、カードへ移動するMRのID（MR内容から作成元の対話を開く時に指定する）
+let pendingCliMrCardFocusId = null;
 
 /**
  * CLI一覧の行の状態表示
@@ -101,7 +107,9 @@ function showCliItem(item, container) {
     permissionRequests: [],
     createdMrsKey: "",
     placedMrCardIds: new Set(),
+    focusMrCardId: pendingCliMrCardFocusId,
   };
+  pendingCliMrCardFocusId = null;
   container.innerHTML = `
     <form id="cli-view-form" class="instruction-form cli-view-form">
       ${renderAttachmentFormHtml(CLI_ATTACHMENT_IDS, { hint: CLI_VIEW_MESSAGES.attachHint, extraHtml: renderCliAttachmentFilter() })}
@@ -316,6 +324,7 @@ function createCliCreatedMrLink(mr) {
  * 作成時点の発言がまだ表示されていないMRは、次の取得で表示する。
  * 作成時点の発言の記録が無いMRは、カードを表示しない（上の一覧のみ）。
  * 同じ発言の後に複数ある場合は、作成順に並べる。
+ * MR内容から開いた場合は、そのMRのカードへ移動する。
  */
 function placeCliCreatedMrCards(state, mrs) {
   if (state !== cliViewState) return;
@@ -325,8 +334,44 @@ function placeCliCreatedMrCards(state, mrs) {
     .filter((mr) => !state.placedMrCardIds.has(mr.id))
     .forEach((mr) => {
       state.placedMrCardIds.add(mr.id);
-      insertAfterCliMessage(log, mr.after_message_id, createCliCreatedMrCard(mr));
+      const card = createCliCreatedMrCard(mr);
+      insertAfterCliMessage(log, mr.after_message_id, card);
+      if (mr.id === state.focusMrCardId) focusCliCreatedMrCard(state, card);
     });
+}
+
+/**
+ * MRのカードまでスクロールし、カードのボタンにフォーカスする
+ */
+function focusCliCreatedMrCard(state, card) {
+  state.focusMrCardId = null;
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.querySelector("button")?.focus({ preventScroll: true });
+}
+
+/**
+ * MRの作成元の対話をCLIタブで開き、MRのカードへ移動する
+ *
+ * Closeの対話も開けるよう、一覧のフィルタを対話のOpen・Closeに合わせる。
+ * 表示中のリポジトリと異なる対話は開かない。
+ */
+async function openMrOriginCliSession(origin, subtaskId) {
+  const projectId = currentProjectId;
+  const data = await fetch(`/api/cli-sessions/${origin.id}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  if (projectId !== currentProjectId) return;
+  if (!data || data.project_id !== projectId) {
+    alert(CLI_VIEW_MESSAGES.originOpenFailed);
+    return;
+  }
+  // 一覧の項目と同じ形にする（発言等は対話の表示時に取得し直す）
+  const { id, project_id, title, state, status, created_at, updated_at } = data;
+  const item = { id, project_id, title, state, status, created_at, updated_at };
+  document.getElementById(`${REPO_ITEM_TABS.cli}-filter`).value = item.state;
+  selectedRepoItems[REPO_ITEM_TABS.cli] = item;
+  pendingCliMrCardFocusId = subtaskId;
+  selectRepoItemTab(REPO_ITEM_TABS.cli);
 }
 
 /**

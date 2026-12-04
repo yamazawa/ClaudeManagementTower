@@ -251,6 +251,7 @@ function renderSubtaskDetail(s) {
     `${renderSubtaskNumber(s)}${renderMrTitle(s, { id: "subtask-title" })}${renderSubtaskState(s)}`;
   el.innerHTML = `
     <p id="subtask-title-status" class="title-status empty"></p>
+    ${renderMrOriginHtml(s)}
     <div class="instruction-form">
       ${renderAttachmentFormHtml(MR_ATTACHMENT_IDS)}
       <textarea id="instruction-${s.id}" name="instruction" aria-label="指示内容" placeholder="Claudeへの指示内容を入力してください（添付ファイルはS1、S2などのIDで指定できます）">${escapeHtml(s.instruction)}</textarea>
@@ -266,12 +267,34 @@ function renderSubtaskDetail(s) {
   `;
 
   bindDraft(document.getElementById(`instruction-${s.id}`), DRAFT_KINDS.mr, s.id);
+  setupMrOriginLink(s);
   setupMrAttachmentForm(s.id);
   setupMrVoiceInput(s.id);
   renderSubtaskActions(s);
   setupSubtaskTitleEditing(s.id);
 
   restoreJobState(s);
+}
+
+/**
+ * MRの作成元のCLIの対話へのリンク
+ *
+ * CLIタブの対話の中で作成したMRのみ表示する。
+ */
+function renderMrOriginHtml(s) {
+  if (!s.cli_session) return "";
+  return `
+    <p class="cli-created-mrs mr-origin">
+      <span class="cli-created-mrs-title">${CLI_VIEW_MESSAGES.originLabel}</span>
+      <button type="button" id="mr-origin-cli" class="cli-created-mr-link" title="${escapeAttr(CLI_VIEW_MESSAGES.originTooltip)}">CLI ${escapeHtml(s.cli_session.title)}</button>
+    </p>
+  `;
+}
+
+function setupMrOriginLink(s) {
+  document
+    .getElementById("mr-origin-cli")
+    ?.addEventListener("click", () => runBusyAction(() => openMrOriginCliSession(s.cli_session, s.id)));
 }
 
 /**
