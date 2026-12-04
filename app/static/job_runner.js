@@ -125,4 +125,5 @@ async function showReport(jobId, subtaskId) {
   // iframeにURLを直接読み込ませる（レポート応答のCSPヘッダーを効かせるため）
   frame.src = `/api/jobs/${jobId}/report`;
   frame.hidden = false;
+  await showReviewPoints(jobId, subtaskId);
 }

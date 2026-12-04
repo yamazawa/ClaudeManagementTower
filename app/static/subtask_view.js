@@ -262,6 +262,7 @@ function renderSubtaskDetail(s) {
     </div>
     <p id="subtask-action-status" class="title-status empty"></p>
     <p class="job-status empty" data-subtask-id="${s.id}"></p>
+    <section class="review-points" data-subtask-id="${s.id}" hidden></section>
     <iframe class="report-frame" sandbox="" data-subtask-id="${s.id}" hidden></iframe>
   `;
 
