@@ -68,6 +68,7 @@
   --markdown-quote-border: #c3ccd9;
   --markdown-quote-padding-left: 10px;
   --repo-item-input-min-height: 90px;
+  --list-row-limit: 8;
 }
 
 * {
@@ -1100,6 +1101,15 @@ CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
   #repo-item-detail {
     grid-column: 3 / -1;
   }
+}
+
+/* 行数を制限した一覧
+
+上限を超える行数の時は、一覧部分のみスクロールする。
+上限の高さはlist_row_limit.jsで設定する。
+*/
+.list-row-limited {
+  overflow-y: auto;
 }
 
 section {
