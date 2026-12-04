@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse
 from app.routes import error_messages as messages
 from core.db import SessionLocal
 from core.models import ExecutionEvent, ExecutionJob, Report
+from core.reports import add_report_common_style
 
 router = APIRouter(prefix="/api/jobs")
 
@@ -58,5 +59,5 @@ def get_job_report(job_id: int):
         report = session.query(Report).filter_by(job_id=job_id).first()
         if report is None:
             raise HTTPException(status_code=404, detail=messages.REPORT_NOT_FOUND)
-        html = Path(report.html_path).read_text(encoding="utf-8")
+        html = add_report_common_style(Path(report.html_path).read_text(encoding="utf-8"))
         return HTMLResponse(content=html, headers={"Content-Security-Policy": REPORT_CSP})
