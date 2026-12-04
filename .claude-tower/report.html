@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#295 PCレイアウト調整ー①</title>
+<title>実行レポート：#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー②</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
@@ -13,71 +13,58 @@ ol li, ul li { margin-bottom: 2px; }
 </style>
 </head>
 <body>
-<h1>実行レポート：PCレイアウト調整</h1>
+<h1>実行レポート：MR内容から作成元のCLIへ移動できるようにする</h1>
 
 <h2>1. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#295 PCレイアウト調整</td></tr>
-<tr><th>サブタスク</th><td>PCレイアウト調整ー①（PR #296）</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-592ac4ab-subtask-1</code></td></tr>
+<tr><th>Issue</th><td>#293 CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにする</td></tr>
+<tr><th>サブタスク</th><td>CLIタブで作成したMRを対話の中にカードで表示し、MRの実装実行ボタンへ移動できるようにするー②（PR #298）</td></tr>
+<tr><th>指示</th><td>逆に MR から作った 元の cli にも飛べるようにしといて欲しい</td></tr>
+<tr><th>ブランチ</th><td><code>issue-293-subtask-2</code></td></tr>
 </table>
 
 <h2>2. 実装結果の要約</h2>
-<p class="ok">成功（実アプリでの画面確認は未実施。モックHTMLをヘッドレスChromeで表示して確認済み）</p>
+<p class="ok">成功（自動テストは全件成功。実ブラウザでの画面確認は未実施）</p>
 <ul>
-<li>比率固定（15:22:24:39、最大1440px）の4列配置を廃止した。</li>
-<li>一覧系ペインの幅a＝300px、内容ペインの幅b＝560pxに固定し、余った幅はbに割り当てる。</li>
-<li>画面幅に応じて、S3の4通りに切り替える。</li>
-<li>スマホ型以外は画面の高さに収め、収まらない一覧は一覧部分のみスクロールバーを出す。</li>
+<li>CLIタブの対話で作成したMRのMR内容に、「作成元のCLI」のリンクを表示する。</li>
+<li>リンクを押すとCLIタブに切り替えて作成元の対話を開き、発言一覧の中のそのMRのカードまでスクロールしてカードのボタンにフォーカスする。</li>
+<li>CLIで作成していないMRにはリンクを表示しない。</li>
 </ul>
-<table>
-<tr><th>画面幅</th><th>配置</th></tr>
-<tr><td>907px以下</td><td>スマホ型（全ペインを縦に並べ、画面全体をスクロール）</td></tr>
-<tr><td>908〜1223px</td><td>a（リポジトリ一覧・Issue一覧・Issue内容を縦に積む）｜b</td></tr>
-<tr><td>1224〜1539px</td><td>a（リポジトリ一覧・Issue一覧を縦に積む）｜a（Issue内容）｜b</td></tr>
-<tr><td>1540px以上</td><td>a｜a｜a｜b</td></tr>
-</table>
 
 <h2>3. 実施した変更と主な変更ファイル</h2>
 <table>
-<tr><th>No.</th><th>ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td><code>app/static/index.html</code></td><td>リポジトリ一覧〜Issue内容を囲む<code>.pane-stack-outer</code>、リポジトリ一覧・Issue一覧を囲む<code>.pane-stack-inner</code>を追加。差分を小さくするため囲み内のインデントは変えていない。</td></tr>
-<tr><td>2</td><td><code>app/static/style.css</code></td><td><code>#issue-view</code>の配置を4通りのメディアクエリで定義。幅a・b・間隔は<code>#issue-view</code>のCSS変数に集約。縦に積まない幅では囲みを<code>display: contents</code>で無効化。</td></tr>
-<tr><td>3</td><td><code>app/static/style.css</code></td><td>スマホ型以外で、ペインをflexの縦並びにし、一覧（リポジトリ・Issue・CLI・Idea・MR）のみ<code>overflow-y: auto</code>でスクロール。見出し・作成欄・フィルタは常に表示。</td></tr>
-<tr><td>4</td><td><code>app/static/style.css</code></td><td>CLI・Ideaの内容（<code>#repo-item-detail</code>）は、非表示のIssue内容の列もまとめて使う配置に変更。旧<code>span 2</code>と旧680pxのメディアクエリを削除。</td></tr>
-<tr><td>5</td><td><code>app/static/style.css</code></td><td><code>#subtask-panel[hidden]</code>を非表示ルールに追加（display指定で<code>hidden</code>が効かなくなるのを防ぐ）。</td></tr>
+<tr><th>ファイル</th><th>変更内容</th></tr>
+<tr><td><code>core/cli_created_mrs.py</code></td><td><code>created_from_cli_sessions</code>を追加。MRごとの作成元の対話（ID・名前）を返す。</td></tr>
+<tr><td><code>app/routes/projects.py</code></td><td>IssueのMR一覧（<code>/issues/{n}/subtasks</code>・Issue詳細）の各MRに<code>cli_session</code>（無ければnull）を追加。</td></tr>
+<tr><td><code>app/static/subtask_view.js</code></td><td>MR内容の指示入力欄の上に作成元のCLIへのリンクを表示。</td></tr>
+<tr><td><code>app/static/cli_view.js</code></td><td><code>openMrOriginCliSession</code>を追加。対話を取得してCLIタブで選択し、表示後にMRのカードへ移動する。</td></tr>
+<tr><td><code>app/static/style.css</code></td><td>リンク行の余白（見た目はCLI側の「この対話で作成したMR」のリンクと共通）。</td></tr>
+<tr><td><code>tests/test_issue_routes.py</code></td><td>作成元の対話を返すテストを追加。</td></tr>
 </table>
-<p>コミット：<code>#295 [PCレイアウト] 縦に積むペインの囲みを追加</code>、<code>#295 [PCレイアウト] 画面幅で4通りのペイン配置に切り替える</code></p>
+<p>コミット：<code>c19416c</code>（API）、<code>6a7b35c</code>（画面）</p>
 
 <h2>4. 自律判断した事項・採用理由・前提</h2>
-<table>
-<tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
-<tr><td>1</td><td>a＝300px、b＝560px</td><td>aはIssue行（番号リンク・タイトル・MR数・Close）がタイトルを読める幅。bはMR内容の添付ボタン3つが1行に並び、レポートが読める幅。値はCSS変数で変更できる。</td></tr>
-<tr><td>2</td><td>S3の「a」列の割当：2列はa列に3ペイン、3列はa列にリポジトリ一覧＋Issue一覧を積む</td><td>S3の図の箱の数（3段・2段）と左からの並び順に合わせた。</td></tr>
-<tr><td>3</td><td>余った幅はbに割り当て、最大幅1440pxの制限を撤廃</td><td>a・bを固定とすると、余白をどこかに割り当てる必要がある。内容ペインが広いほうが読みやすいため。</td></tr>
-<tr><td>4</td><td>切替幅は「a+b+間隔+左右余白」で計算（908／1224／1540px）</td><td>S3の「&lt;=a+b」の条件を、ペイン同士の間隔と画面端の余白込みで解釈。メディアクエリではCSS変数を使えないため、計算式をコメントに記載した。</td></tr>
-<tr><td>5</td><td>縦に積むペインは、内容の高さを上限に余った高さを均等に分け合う（grid <code>minmax(0, auto)</code>）</td><td>短いリポジトリ一覧が無駄に広がらず、長い一覧だけがスクロールする。flexの縮小では短い一覧が潰れやすいため不採用。</td></tr>
-<tr><td>6</td><td>一覧以外（MR内容・CLIの内容等）はペイン全体をスクロール</td><td>指示はリスト表示のスクロールが対象。内容ペインはレポート等の長文を含むため、ペイン単位で収めた。</td></tr>
-</table>
+<ul>
+<li><b>作成元の情報はMR一覧のAPIに含める</b>：MR内容は既にMR一覧の応答から描画しているため、追加の問い合わせ無しでリンクを出せる。対話の名前は名前変更を反映するため対話の行から取る。</li>
+<li><b>同じMRに記録が複数ある場合は最初の対話</b>：通常は1件だが、念のため最初に作成した対話を作成元とした。</li>
+<li><b>移動先はMRのカード</b>：前サブタスク（①）で発言一覧に作成時点のカードを表示しているため、その位置へスクロールし、①の「Issue→MRの実装実行ボタンへフォーカス」と対になるようカードのボタンにフォーカスする。作成時点の発言の記録が無い古いMRはカードが無いため、対話を開くのみ。</li>
+<li><b>Closeの対話も開ける</b>：CLI一覧のフィルタを対話のOpen・Closeに合わせてから選択する（フィルタ外だと一覧の再取得で選択が外れるため）。</li>
+<li><b>対話の取得はクリック時に行う</b>：状態（応答中・Open/Close）を最新にするため。取得失敗・別リポジトリの対話の場合はアラートを出して移動しない。</li>
+</ul>
 
 <h2>5. 実行したテストと結果</h2>
 <ul>
-<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：702 passed。CSS・HTMLのみの変更のため、既存動作の退行がないことの確認。</li>
-<li>モックHTML（実際の<code>index.html</code>と<code>style.css</code>にダミーの一覧を入れたもの）を、ヘッドレスChromeで幅600／1000／1300／1700px、高さ800pxで表示。Issueタブ・CLIタブの両方で、4通りの配置になることを画面キャプチャで確認。</li>
-<li>同モックで、ページ全体の高さが画面の高さと一致し（ページはスクロールしない）、Issue一覧の<code>scrollHeight</code>が<code>clientHeight</code>を超えて一覧内でスクロールすることを確認。</li>
-<li>実アプリ（FastAPI起動＋実データ）での確認は未実施。人間の利用中の環境に影響しないよう、モックでの確認に留めた。</li>
+<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">703 passed</span></li>
+<li>追加テスト：<code>test_get_issue_subtasks_includes_origin_cli_session</code>（作成元の対話・名前変更の反映・複数記録時は最初・CLI以外のMRはNone）</li>
+<li><code>node --check</code>で編集したJSの構文確認：成功</li>
+<li>画面操作の確認：<b>未実施</b>（worktree内にブラウザ自動操作の環境が無いため）</li>
 </ul>
 
-<h2>6. 残課題、リスク、レビュー時の確認ポイント</h2>
+<h2>6. 残課題・リスク・レビュー時の確認ポイント</h2>
 <ul>
-<li>2列配置（908〜1223px）かつ画面の高さが低い場合、3ペインで高さを分け合うため、Issue一覧の表示行数が少なくなる。</li>
-<li>CLIタブの発言ログは高さ60vh固定のため、内容ペイン内でさらにスクロールが発生する場合がある（従来どおりの挙動）。</li>
-<li><code>scrollToPageBottom</code>（MR作成後・MRステータスフィルタ切替後）はページ全体のスクロール前提。PC配置ではページがスクロールしないため、実質何もしない。指示入力欄はMR内容ペインの上部にあるため影響は小さいと判断し、変更していない。</li>
-<li>a・bの値（300px／560px）が意図に合うか、実画面で確認をお願いしたい。変更する場合は<code>--pane-a-width</code>・<code>--pane-b-width</code>と、各<code>@media</code>の切替幅を合わせて更新する。</li>
-<li>確認ポイント：Issue／CLI／Ideaタブの切替、MR一覧・Issue一覧の開閉、作成欄を開いた状態での一覧スクロール。</li>
+<li>実画面で、MR内容の「作成元のCLI」リンク → CLIタブで対話が開き、カードまでスクロールされることを確認してください（PC・スマホ両方）。</li>
+<li>カードへのスクロール後に、画像付き発言などの読み込みで位置がずれる可能性があります（初回表示時の1回のみスクロール）。</li>
+<li>Ideaタブから作成したMRには作成元リンクはありません（今回の指示範囲外）。</li>
 </ul>
-
-<h2>ガイドラインFB</h2>
-<p>なし。</p>
 </body>
 </html>
