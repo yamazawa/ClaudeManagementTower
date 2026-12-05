@@ -2,63 +2,68 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#301 アイデアマン削除ー②</title>
+<title>実行レポート #305 クローズ済みのIssueにはMRを作成できないようにするー①</title>
 <style>
-body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
-h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
-table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
-th { background: #f3f3f3; } .ok { color: #1a7f37; font-weight: bold; }
-code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
-@media (max-width: 600px) { .narrow-hide { display: none; } }
+body { font-family: sans-serif; margin: 16px; line-height: 1.6; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f3f3f3; }
+code { background: #f5f5f5; padding: 0 3px; }
+.success { color: #1a7f37; font-weight: bold; }
 </style>
 </head>
 <body>
-<h1>実行レポート：アイデアマン削除ー②</h1>
+<h1>実行レポート</h1>
 
-<h2>1. 残課題、リスク</h2>
+<h2>1. 残課題・リスク</h2>
 <ul>
-<li>反映後の初回起動時に、稼働中DBの<code>idea_sessions</code>・<code>idea_jobs</code>・<code>ideas</code>テーブルが削除されます。データは戻せないため、必要なら事前にDBファイルをバックアップしてください。</li>
-<li>稼働中DBのコピーでの削除確認は、管理塔フォルダへのアクセス制限で拒否されたため未実施です（一時DBの自動テストで代替）。</li>
-<li>旧コードのワーカーが動いている状態でテーブルを削除すると、旧ワーカーがエラーになる可能性があります。Webサーバー・ワーカーとも新コードで再起動してください。</li>
+<li>画面での実機確認（クローズ済みIssueでのCreate押下）は未実施。自動テストのみで確認した。</li>
+<li>既存IssueへのMR作成で、Issue取得のGitHub問い合わせが必ず1回発生する（従来も画面からは常に問い合わせていたため実質の変化はない）。</li>
+<li>Issueの状態取得に失敗した場合は従来通りGitHubClientError（500）となる。</li>
 </ul>
 
 <h2>2. 対象</h2>
 <table>
-<tr><th>Issue</th><td>#301</td></tr>
-<tr><th>サブタスク</th><td>アイデアマン削除ー②</td></tr>
-<tr><th>ブランチ</th><td>issue-301-subtask-2</td></tr>
+<tr><th>Issue</th><td>#305 クローズ済みのIssueにはMRを作成できないようにする</td></tr>
+<tr><th>サブタスク</th><td>クローズ済みのIssueにはMRを作成できないようにするー①（PR #306）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-114ffd6f-subtask-1</code></td></tr>
 </table>
 
-<h2>3. 実装結果の要約</h2>
-<p class="ok">成功</p>
-<p>前回のレビュー確認ポイント（DBのidea系テーブルを残すか・設計案を削除するか）への回答「DB、設計書も削除して」に対応しました。</p>
-<ul>
-<li>DB：起動時（<code>init_db</code>）にidea系テーブルをDROPし、<code>input_drafts</code>の<code>kind='idea'</code>の行を削除するようにしました。</li>
-<li>設計書：設計案<code>Input/アイデアマン_設計案.html</code>はサブタスク①で削除済みのため、削除のまま確定としました。設計書<code>Input/Claude監視塔_設計書.html</code>にはアイデアマンの記載が無いことを確認しました。</li>
-</ul>
+<h2>3. 実装結果</h2>
+<p class="success">成功</p>
+<p>共通のMR作成処理でIssueの状態を必ず確認し、クローズ済みなら専用例外で拒否するようにした。<br>
+画面APIは400、CLIタブのツールはエラー応答として同じメッセージを返す。</p>
 
-<h2>4. 実施した変更と主な変更ファイル</h2>
+<h2>4. 変更内容</h2>
 <table>
 <tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td class="narrow-hide">core/db.py</td><td><code>DROPPED_TABLES</code>・<code>DROPPED_DRAFT_KINDS</code>を追加し、<code>init_db</code>の最後に削除処理を実行。</td></tr>
-<tr><td>2</td><td class="narrow-hide">tests/test_db.py</td><td>テーブルを残すテストを、テーブル削除・下書き削除を確認するテストに置き換え。</td></tr>
-<tr><td>3</td><td class="narrow-hide">IMPLEMENTATION_PLAN.md</td><td>9章の既存DB・下書きの方針を「起動時に削除」に更新。</td></tr>
+<tr><td>1</td><td class="narrow-hide"><code>core/issue_mr_creation.py</code></td><td><code>IssueClosedError</code>とメッセージ定数を追加。<code>create_mr</code>でブランチ作成前に<code>get_issue</code>で状態を確認し、CLOSEDなら送出。<code>issue_title</code>引数（問い合わせ省略）を削除。</td></tr>
+<tr><td>2</td><td class="narrow-hide"><code>core/cli_tower_tools.py</code></td><td><code>run_create_mr</code>の独自のクローズ判定を削除し共通処理に一本化。<code>_call</code>で<code>IssueClosedError</code>をエラー応答に変換。</td></tr>
+<tr><td>3</td><td class="narrow-hide"><code>app/routes/subtasks.py</code></td><td><code>create_subtask</code>で<code>IssueClosedError</code>を400に変換。リクエストの<code>issue_title</code>を削除。</td></tr>
+<tr><td>4</td><td class="narrow-hide"><code>app/static/app.js</code></td><td><code>createSubtask</code>から未使用の<code>issueTitle</code>引数を削除。エラーは既存の表示欄に表示される。</td></tr>
+<tr><td>5</td><td class="narrow-hide"><code>tests/*</code></td><td>クローズ済み拒否・Open成功・Issue+MR同時作成への影響なし・API 400・CLIエラー応答のテストを追加・更新。</td></tr>
 </table>
+<p>コミット：<code>7881cc4</code>（共通処理・CLI）、<code>3ba4ddb</code>（画面API・UI）</p>
 
-<h2>5. 自律判断した事項・採用理由・前提</h2>
+<h2>5. 自律判断した事項</h2>
 <table>
-<tr><th>No.</th><th>判断</th><th>理由</th></tr>
-<tr><td>1</td><td>「設計書も削除」は、前回の確認ポイント5（設計案の削除でよいか）への承認と解釈した。</td><td>指示が前回の確認ポイント4・5（添付S1）に対応しており、設計書本体にはアイデアマンの記載が無いため。</td></tr>
-<tr><td>2</td><td>テーブル削除は手動ではなく、起動時の<code>init_db</code>で<code>DROP TABLE IF EXISTS</code>する。</td><td>既存の後付け列（<code>ADDED_COLUMNS</code>）と同じく起動時に自動適用でき、何度実行しても安全なため。</td></tr>
-<tr><td>3</td><td>IMPLEMENTATION_PLAN.md 3章No.3の「テーブル削除は人間に事前確認」は、今回の指示で確認済みとした。</td><td>人間が明示的に削除を指示したため。9章に確認日を記録した。</td></tr>
-<tr><td>4</td><td><code>input_drafts</code>の<code>kind='idea'</code>の行も削除対象に含めた。</td><td>「DBも削除」の範囲に含まれ、参照されない死蔵データのため。</td></tr>
+<tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
+<tr><td>1</td><td><code>issue_title</code>による問い合わせ省略を廃止し、省略用の代替引数も設けなかった</td><td>Issue+MR同時作成は<code>create_pending_mr</code>経由で<code>create_mr</code>を通らず、省略が必要な呼び出し元が存在しない。画面は常に空で送っており、CLIは自前で取得していたため、不要な分岐を残さない方針とした。</td></tr>
+<tr><td>2</td><td>画面はボタン無効化ではなく、押下時にサーバーのエラーメッセージを表示</td><td>既存のMR作成フォームは失敗時に「失敗しました: …」を表示する仕組みがある。画面上のIssue状態はGitHub側の変更で古くなり得るため、サーバー判定の結果表示が確実。</td></tr>
+<tr><td>3</td><td>HTTPステータスは400</td><td>指示の「400系」に従い、既存のバリデーションエラー（タイトル空欄等）と揃えた。</td></tr>
+<tr><td>4</td><td>メッセージは<code>core/issue_mr_creation.py</code>に定義</td><td>画面APIとCLIツールで共通の文言とするため。<code>app/routes/error_messages.py</code>はcoreから参照できない。</td></tr>
+<tr><td>5</td><td>CLIツールの既存のクローズ判定（<code>ToolFailure</code>）を削除</td><td>共通処理へ判定を移したため二重チェックになる。文言も指示の内容に統一した。</td></tr>
 </table>
 
-<h2>6. 実行したテストと結果</h2>
+<h2>6. テスト</h2>
+<p><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="success">634 passed</span></p>
 <ul>
-<li><code>.venv/Scripts/python.exe -m pytest -q</code>：632 passed。</li>
-<li>追加テスト：idea系3テーブルのDROP（2回実行でも成功）、<code>kind='idea'</code>の下書きのみ削除されること。</li>
-<li>稼働中DBのコピーでの確認：未実施（管理塔フォルダへのアクセスがフックで拒否されたため）。</li>
+<li><code>test_create_mr_refuses_closed_issue_before_creating_branch</code>：CLOSEDで例外、push・DB登録なし</li>
+<li><code>test_create_mr_on_open_issue_uses_fetched_title_and_instruction</code>：OPENで作成成功</li>
+<li><code>test_create_issue_with_mr_does_not_check_issue_state</code>：同時作成でIssue状態を問い合わせない</li>
+<li><code>test_create_subtask_on_closed_issue_is_bad_request</code>：APIが400と所定メッセージを返す</li>
+<li><code>test_create_mr_tool_returns_closed_issue_as_error</code>：CLIツールがエラー応答で所定メッセージを返す</li>
 </ul>
+<p>画面の実機確認は未実施（自動テストで代替）。</p>
 </body>
 </html>
