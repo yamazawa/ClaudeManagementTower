@@ -183,6 +183,29 @@
   </form>
 </dialog>
 
+<dialog id="voice-dictionary-dialog" class="deploy-dialog voice-dictionary-dialog" aria-label="音声入力の置き換え辞書">
+  <p class="deploy-dialog-message">音声入力の聞き取り結果のうち、誤変換の文字列を正しい文字列に置き換えます。<br />英字の大文字小文字は区別しません。</p>
+  <div class="voice-dictionary-table-wrap">
+    <table class="voice-dictionary-table">
+      <thead>
+        <tr><th>誤変換の文字列</th><th>正しい文字列</th><th></th></tr>
+      </thead>
+      <tbody id="voice-dictionary-list"></tbody>
+      <tfoot>
+        <tr>
+          <td><input type="text" id="voice-dictionary-new-wrong" aria-label="追加する誤変換の文字列" placeholder="誤変換の文字列" /></td>
+          <td><input type="text" id="voice-dictionary-new-correct" aria-label="追加する正しい文字列" placeholder="正しい文字列" /></td>
+          <td class="voice-dictionary-row-actions"><button type="button" id="voice-dictionary-add" class="subtask-action-button primary">追加</button></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p id="voice-dictionary-status" class="project-create-status voice-dictionary-status" role="status"></p>
+  <div class="deploy-dialog-actions">
+    <button type="button" id="voice-dictionary-close" class="subtask-action-button">閉じる</button>
+  </div>
+</dialog>
+
 <script src="/static/image_editor.js"></script>
 <script src="/static/markdown_view.js"></script>
 <script src="/static/common.js"></script>
@@ -196,6 +219,7 @@
 <script src="/static/issue_close_checks.js"></script>
 <script src="/static/voice_input.js"></script>
 <script src="/static/voice_output.js"></script>
+<script src="/static/voice_dictionary.js"></script>
 <script src="/static/voice_input_control.js"></script>
 <script src="/static/cli_voice.js"></script>
 <script src="/static/cli_view.js"></script>

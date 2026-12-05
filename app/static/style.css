@@ -54,6 +54,7 @@
   --cli-attachment-sent-bg: #f1f2f4;
   --cli-attachment-sent-fg: #98a1b0;
   --voice-listening: #d93025;
+  --voice-dictionary-list-max-height: 50vh;
   --markdown-block-gap: 8px;
   --markdown-list-indent: 22px;
   --markdown-code-font: 12.5px/1.5 ui-monospace, Consolas, monospace;
@@ -1495,6 +1496,62 @@ MR一覧の下に、チェックボックスと文言を1項目1行で並べる�
 .cli-voice-speak:has(input:disabled) {
   opacity: 0.6;
   cursor: default;
+}
+
+/* 音声入力の置き換え辞書の管理ダイアログ */
+.voice-dictionary-dialog {
+  width: min(640px, 95vw);
+  max-width: none;
+}
+
+.voice-dictionary-table-wrap {
+  max-height: var(--voice-dictionary-list-max-height);
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.voice-dictionary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.voice-dictionary-table th {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.voice-dictionary-table td {
+  padding: 3px 4px;
+}
+
+.voice-dictionary-table tfoot td {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.voice-dictionary-table input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.voice-dictionary-row-actions {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.voice-dictionary-empty {
+  color: var(--muted);
+}
+
+.voice-dictionary-status:empty {
+  display: none;
 }
 
 .voice-status:empty {
