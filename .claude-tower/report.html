@@ -2,68 +2,92 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート #305 クローズ済みのIssueにはMRを作成できないようにするー①</title>
+<title>実行レポート：音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー①</title>
 <style>
-body { font-family: sans-serif; margin: 16px; line-height: 1.6; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
-th { background: #f3f3f3; }
-code { background: #f5f5f5; padding: 0 3px; }
-.success { color: #1a7f37; font-weight: bold; }
+body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
+h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f3f3f3; } .ok { color: #1a7f37; font-weight: bold; }
+code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
+@media (max-width: 600px) { .narrow-hide { display: none; } }
 </style>
 </head>
 <body>
-<h1>実行レポート</h1>
+<h1>実行レポート：音声入力の誤変換を置き換え辞書で直すー①</h1>
 
-<h2>1. 残課題・リスク</h2>
+<h2>1. 残課題、リスク</h2>
 <ul>
-<li>画面での実機確認（クローズ済みIssueでのCreate押下）は未実施。自動テストのみで確認した。</li>
-<li>既存IssueへのMR作成で、Issue取得のGitHub問い合わせが必ず1回発生する（従来も画面からは常に問い合わせていたため実質の変化はない）。</li>
-<li>Issueの状態取得に失敗した場合は従来通りGitHubClientError（500）となる。</li>
+<li>実機のマイクでの聞き取り・置き換えは未確認です（人間が確認する前提）。<br>
+確認手順は6章に記載しました。</li>
+<li>FastAPIの実起動・ブラウザでの画面確認はしていません。<br>
+起動時にPR同期等の常駐処理が動き、稼働中の環境に影響し得るためです。<br>
+APIは関数の直接呼び出し、画面部品はNode.jsで偽のDOMを使って確認しました。</li>
+<li>稼働中のDBには、本MR反映後の初回起動で辞書テーブルが作られ、初期値の2組が入ります。</li>
+<li>大文字小文字を区別しない比較は、Python（casefold）とJavaScript（toLowerCase・正規表現のiu）で行います。<br>
+英字以外の特殊な文字では、重複判定と置き換えの一致がまれにずれる可能性があります。</li>
+<li>Issue名にある「手直しから辞書の追加を提案する」は本MR（①）の対象外です。</li>
 </ul>
 
-<h2>2. 対象</h2>
+<h2>2. 対象Issue・サブタスク・ブランチ</h2>
 <table>
-<tr><th>Issue</th><td>#305 クローズ済みのIssueにはMRを作成できないようにする</td></tr>
-<tr><th>サブタスク</th><td>クローズ済みのIssueにはMRを作成できないようにするー①（PR #306）</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-114ffd6f-subtask-1</code></td></tr>
+<tr><th>Issue</th><td>音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案する（Issue番号は未採番）</td></tr>
+<tr><th>サブタスク</th><td>音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー①</td></tr>
+<tr><th>ブランチ</th><td><code>issue-new-9b860e97-subtask-1</code></td></tr>
 </table>
 
-<h2>3. 実装結果</h2>
-<p class="success">成功</p>
-<p>共通のMR作成処理でIssueの状態を必ず確認し、クローズ済みなら専用例外で拒否するようにした。<br>
-画面APIは400、CLIタブのツールはエラー応答として同じメッセージを返す。</p>
+<h2>3. 実装結果の要約</h2>
+<p class="ok">成功</p>
+<p>置き換え辞書のDB保存・API・画面での置き換え・管理ダイアログを追加しました。<br>
+既存テストと追加テストは全て通っています（661件）。</p>
 
-<h2>4. 変更内容</h2>
+<h2>4. 実施した変更と主な変更ファイル</h2>
 <table>
 <tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td class="narrow-hide"><code>core/issue_mr_creation.py</code></td><td><code>IssueClosedError</code>とメッセージ定数を追加。<code>create_mr</code>でブランチ作成前に<code>get_issue</code>で状態を確認し、CLOSEDなら送出。<code>issue_title</code>引数（問い合わせ省略）を削除。</td></tr>
-<tr><td>2</td><td class="narrow-hide"><code>core/cli_tower_tools.py</code></td><td><code>run_create_mr</code>の独自のクローズ判定を削除し共通処理に一本化。<code>_call</code>で<code>IssueClosedError</code>をエラー応答に変換。</td></tr>
-<tr><td>3</td><td class="narrow-hide"><code>app/routes/subtasks.py</code></td><td><code>create_subtask</code>で<code>IssueClosedError</code>を400に変換。リクエストの<code>issue_title</code>を削除。</td></tr>
-<tr><td>4</td><td class="narrow-hide"><code>app/static/app.js</code></td><td><code>createSubtask</code>から未使用の<code>issueTitle</code>引数を削除。エラーは既存の表示欄に表示される。</td></tr>
-<tr><td>5</td><td class="narrow-hide"><code>tests/*</code></td><td>クローズ済み拒否・Open成功・Issue+MR同時作成への影響なし・API 400・CLIエラー応答のテストを追加・更新。</td></tr>
+<tr><td>1</td><td class="narrow-hide"><code>core/models.py</code></td><td>辞書の組のテーブル<code>voice_dictionary_entries</code>を追加</td></tr>
+<tr><td>2</td><td class="narrow-hide"><code>core/voice_dictionary.py</code>（新規）</td><td>一覧・追加・更新・削除・初期値投入と、空・重複・未存在の例外</td></tr>
+<tr><td>3</td><td class="narrow-hide"><code>core/db.py</code></td><td>新規作成したテーブルにのみ初期値を投入する<code>SEEDED_TABLES</code>を追加</td></tr>
+<tr><td>4</td><td class="narrow-hide"><code>app/routes/voice_dictionary.py</code>（新規）</td><td><code>/api/voice-dictionary</code>のGET・POST・PUT・DELETE（空400・重複409・未存在404）</td></tr>
+<tr><td>5</td><td class="narrow-hide"><code>app/routes/error_messages.py</code>・<code>app/main.py</code></td><td>エラー文言の追加とルーターの登録</td></tr>
+<tr><td>6</td><td class="narrow-hide"><code>app/static/voice_dictionary.js</code>（新規）</td><td>置き換え処理・辞書の取得とキャッシュ・管理ダイアログの操作</td></tr>
+<tr><td>7</td><td class="narrow-hide"><code>app/static/voice_input_control.js</code></td><td>確定文・途中結果への置き換えの適用、マイクボタンの隣に「辞書」ボタン</td></tr>
+<tr><td>8</td><td class="narrow-hide"><code>app/static/index.html</code>・<code>style.css</code></td><td>管理ダイアログの追加とスタイル、スクリプトの読み込み</td></tr>
+<tr><td>9</td><td class="narrow-hide"><code>tests/test_voice_dictionary.py</code>（新規）・<code>tests/test_voice.py</code></td><td>API・保存処理・置き換え・画面部品のテスト</td></tr>
 </table>
-<p>コミット：<code>7881cc4</code>（共通処理・CLI）、<code>3ba4ddb</code>（画面API・UI）</p>
+<p>コミットは3つです（サーバー側／置き換えの適用／管理ダイアログ）。</p>
 
-<h2>5. 自律判断した事項</h2>
+<h2>5. 自律判断した事項・採用理由・前提</h2>
 <table>
 <tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
-<tr><td>1</td><td><code>issue_title</code>による問い合わせ省略を廃止し、省略用の代替引数も設けなかった</td><td>Issue+MR同時作成は<code>create_pending_mr</code>経由で<code>create_mr</code>を通らず、省略が必要な呼び出し元が存在しない。画面は常に空で送っており、CLIは自前で取得していたため、不要な分岐を残さない方針とした。</td></tr>
-<tr><td>2</td><td>画面はボタン無効化ではなく、押下時にサーバーのエラーメッセージを表示</td><td>既存のMR作成フォームは失敗時に「失敗しました: …」を表示する仕組みがある。画面上のIssue状態はGitHub側の変更で古くなり得るため、サーバー判定の結果表示が確実。</td></tr>
-<tr><td>3</td><td>HTTPステータスは400</td><td>指示の「400系」に従い、既存のバリデーションエラー（タイトル空欄等）と揃えた。</td></tr>
-<tr><td>4</td><td>メッセージは<code>core/issue_mr_creation.py</code>に定義</td><td>画面APIとCLIツールで共通の文言とするため。<code>app/routes/error_messages.py</code>はcoreから参照できない。</td></tr>
-<tr><td>5</td><td>CLIツールの既存のクローズ判定（<code>ToolFailure</code>）を削除</td><td>共通処理へ判定を移したため二重チェックになる。文言も指示の内容に統一した。</td></tr>
+<tr><td>1</td><td>初期値は<code>init_db</code>の実行前に無かったテーブルにのみ投入する</td><td>既存テーブルには投入しないため、削除した初期値が再投入されない。</td></tr>
+<tr><td>2</td><td>重複判定は英字の大文字小文字を区別しない</td><td>置き換えが大文字小文字を区別しないため、「Mr」と「mr」の両方があると片方が効かなくなる。</td></tr>
+<tr><td>3</td><td>誤変換の文字列は前後の空白を除いて保存する</td><td>入力時の余分な空白による一致漏れを防ぐ。空白のみは空として400にする。</td></tr>
+<tr><td>4</td><td>正しい文字列は空を許可する</td><td>「えーと」等の不要語を消す用途に使える。</td></tr>
+<tr><td>5</td><td>存在しない組の更新・削除は404</td><td>指示に無いが、既存APIの作法に合わせた。</td></tr>
+<tr><td>6</td><td>置き換えは長い順に並べた1つの正規表現で、1回の走査で行う</td><td>同じ位置では長い組が優先され、置き換え後の文字列を別の組が再度壊さない。</td></tr>
+<tr><td>7</td><td>辞書は入力欄の表示時（<code>setupVoiceInputControl</code>）に初回のみ取得し、管理ダイアログを開いた時・変更時に取り直す</td><td>「画面の表示時に取得してキャッシュし、編集時に取り直す」の指示に沿う。取得失敗時は前の辞書のまま使う。</td></tr>
+<tr><td>8</td><td>「辞書」ボタンは<code>renderVoiceMicButtonHtml</code>がマイクボタンと並べて出力する</td><td>CLIタブ・MR内容の両方で同じ位置・同じ操作になる。呼び出し側の変更が不要。</td></tr>
+<tr><td>9</td><td>「辞書」ボタンを押すと聞き取りを止める</td><td>ダイアログ操作中に裏の入力欄へ追記されるのを防ぐ。</td></tr>
+<tr><td>10</td><td>一覧の各行は常に編集可能な入力欄とし、保存・削除ボタンを置く（削除は確認あり）</td><td>編集モード切り替えを省いて操作を簡単にする。Enterで保存・追加もできる。</td></tr>
+<tr><td>11</td><td>マイクが使えない状態（未対応・MR編集不可）でも「辞書」ボタンは有効のまま</td><td>辞書の編集は入力欄の状態と無関係なため。</td></tr>
+<tr><td>12</td><td>Node.jsのテスト実行部品をPromiseの解決を待つように変更</td><td>辞書の取得（非同期）を含む動作をテストするため。既存テストの結果は変わらない。</td></tr>
 </table>
 
-<h2>6. テスト</h2>
-<p><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="success">634 passed</span></p>
+<h2>6. 実行したテストと結果</h2>
 <ul>
-<li><code>test_create_mr_refuses_closed_issue_before_creating_branch</code>：CLOSEDで例外、push・DB登録なし</li>
-<li><code>test_create_mr_on_open_issue_uses_fetched_title_and_instruction</code>：OPENで作成成功</li>
-<li><code>test_create_issue_with_mr_does_not_check_issue_state</code>：同時作成でIssue状態を問い合わせない</li>
-<li><code>test_create_subtask_on_closed_issue_is_bad_request</code>：APIが400と所定メッセージを返す</li>
-<li><code>test_create_mr_tool_returns_closed_issue_as_error</code>：CLIツールがエラー応答で所定メッセージを返す</li>
+<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">661 passed</span></li>
+<li>追加：<code>tests/test_voice_dictionary.py</code>（12件）、<code>tests/test_voice.py</code>（10件追加）</li>
+<li><code>node --check</code>で変更したJSの構文を確認</li>
+<li>FastAPIの実起動・ブラウザ確認・実機マイク確認は未実施（1章参照）</li>
 </ul>
-<p>画面の実機確認は未実施（自動テストで代替）。</p>
+<h3>実機での確認手順（人間が実施）</h3>
+<ol>
+<li>本MRを反映して管理塔を再起動する。</li>
+<li>CLIタブで項目を開き、マイクボタンの隣に「辞書」ボタンがあることを確認する。</li>
+<li>「辞書」を押し、初期値「異臭→Issue」「Mr→MR」が表示されることを確認する。</li>
+<li>組を追加・編集・削除し、空欄は400、既存と大文字小文字違いの重複は409の文言が出ることを確認する。</li>
+<li>マイクで「いしゅう」「えむあーる」等と話し、途中結果の表示と入力欄の追記が置き換わることを確認する。</li>
+<li>IssueタブのMR内容でも、同じ「辞書」ボタンで同じダイアログが開き、聞き取り結果が置き換わることを確認する。</li>
+<li>ダイアログで編集した直後の聞き取りに、編集後の辞書が使われることを確認する。</li>
+</ol>
 </body>
 </html>

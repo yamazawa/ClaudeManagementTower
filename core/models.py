@@ -202,6 +202,22 @@ class InputDraft(Base):
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
 
 
+class VoiceDictionaryEntry(Base):
+    """音声入力の置き換え辞書の組（全リポジトリ共通）
+
+    wrongは聞き取りの誤変換の文字列、correctは置き換え後の正しい文字列。
+    wrongは英字の大文字小文字を区別せずに重複不可とする（core/voice_dictionary.pyで確認）。
+    """
+
+    __tablename__ = "voice_dictionary_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wrong: Mapped[str] = mapped_column(unique=True)
+    correct: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
+
+
 class RateLimitSnapshot(Base):
     """Claudeのレート制限の最新状況
 

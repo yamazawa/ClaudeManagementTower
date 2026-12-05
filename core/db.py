@@ -1,8 +1,9 @@
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import settings
 from core.models import Base, Project
+from core.voice_dictionary import seed_defaults as seed_voice_dictionary
 
 
 def _apply_sqlite_pragma(dbapi_connection, connection_record) -> None:
@@ -73,10 +74,29 @@ def _drop_removed_feature_data(bind) -> None:
             conn.exec_driver_sql("DELETE FROM input_drafts WHERE kind = ?", (kind,))
 
 
+# 新規作成時に初期値を投入するテーブル（テーブル名, 投入処理）
+#
+# 作成済みのテーブルには投入しない（利用者が削除した初期値を再投入しないため）。
+SEEDED_TABLES = [
+    ("voice_dictionary_entries", seed_voice_dictionary),
+]
+
+
+def _seed_created_tables(bind, created: set[str]) -> None:
+    """今回作成したテーブルに初期値を投入する"""
+    with Session(bind=bind) as session:
+        for table, seed in SEEDED_TABLES:
+            if table in created:
+                seed(session)
+        session.commit()
+
+
 def init_db(bind=engine) -> None:
+    existing = set(inspect(bind).get_table_names())
     Base.metadata.create_all(bind=bind)
     _add_missing_columns(bind)
     _drop_removed_feature_data(bind)
+    _seed_created_tables(bind, set(Base.metadata.tables) - existing)
 
 
 def ensure_default_project() -> None:
