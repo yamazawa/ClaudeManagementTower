@@ -52,12 +52,23 @@ UNIQUE_BRANCH_ID_LENGTH = 8
 PENDING_PR_BODY = "Issue紐付け待ち"
 DEFAULT_BRANCH_SLUG = "subtask"
 
+ISSUE_OPEN_STATE = "OPEN"
+ISSUE_CLOSED_MESSAGE = "Issue #{number} はクローズ済みのため、MRを作成できません。新しいIssueを作成してください。"
+
 # 応答後に行う処理の登録先（処理と引数を受け取る）
 RunLater = Callable[..., None]
 
 
 class EmptyTitleError(ValueError):
     pass
+
+
+class IssueClosedError(Exception):
+    """クローズ済みのIssueにMRを作成しようとした"""
+
+    def __init__(self, issue_number: int):
+        super().__init__(ISSUE_CLOSED_MESSAGE.format(number=issue_number))
+        self.issue_number = issue_number
 
 
 def _run_in_thread(func: Callable, *args) -> None:
@@ -86,18 +97,17 @@ def create_mr(
     issue_number: int,
     suffix: str = "",
     instruction: str = "",
-    issue_title: str = "",
     unique_branch: bool = False,
     session_factory: sessionmaker = SessionLocal,
 ) -> dict:
-    """既存IssueにMRを作成する
+    """既存のオープンなIssueにMRを作成する
 
     MR固有名が空欄なら連番を割り当てる。
-    Issue名の指定があればGitHubへの問い合わせを省略する。
+    クローズ済みのIssueには作成せず、IssueClosedErrorを投げる。
     unique_branchを指定すると、ブランチ名に連番の代わりに一意な識別子を使う。
     """
+    issue_title = _open_issue_title(project, issue_number)
     existing_titles = _existing_mr_titles(project.id, issue_number, session_factory)
-    issue_title = issue_title.strip() or get_issue(project.github_repo, issue_number)["title"]
     suffix = suffix.strip() or next_default_suffix(issue_title, existing_titles)
     title = compose_mr_title(issue_title, suffix)
     branch_name, pr = _create_branch_and_draft_pr(
@@ -110,6 +120,14 @@ def create_mr(
         unique_branch=unique_branch,
     )
     return _register_mr(project.id, issue_number, branch_name, title, instruction, pr, session_factory)
+
+
+def _open_issue_title(project: Project, issue_number: int) -> str:
+    """MRを作成するIssueのIssue名（クローズ済みならIssueClosedErrorを投げる）"""
+    issue = get_issue(project.github_repo, issue_number)
+    if issue["state"] != ISSUE_OPEN_STATE:
+        raise IssueClosedError(issue_number)
+    return issue["title"]
 
 
 def _existing_mr_titles(project_id: int, issue_number: int, session_factory: sessionmaker) -> list[str]:

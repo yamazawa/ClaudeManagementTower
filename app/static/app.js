@@ -418,15 +418,14 @@ async function onSubmitSubtaskForm(event) {
  * MRの作成
  *
  * MR固有名が空欄の場合はサーバー側で連番を割り当てる。
- * Issue名が既知の場合は渡し、サーバー側のGitHub問い合わせを省略させる。
+ * クローズ済みのIssueはサーバー側で拒否され、その理由をエラー文言として返す。
  * 成功時は応答本文、失敗時はエラー文言を返す。
  */
-async function createSubtask(issueNumber, title, issueTitle = "") {
+async function createSubtask(issueNumber, title) {
   return postJson("/api/subtasks", {
     project_id: currentProjectId,
     github_issue_number: issueNumber,
     title,
-    issue_title: issueTitle,
   });
 }
 

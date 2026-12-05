@@ -1,9 +1,11 @@
 import asyncio
+from functools import partial
 
 import pytest
 from sqlalchemy.orm import sessionmaker
 
 from core import cli_tower_tools as tools
+from core import issue_mr_creation as creation
 from core.db import init_db, make_engine
 from core.git_client import GitClientError
 from core.models import Project
@@ -32,13 +34,12 @@ def created(monkeypatch):
         calls.append(("issue_with_mr", project.github_repo, title, body, instruction))
         return {"issue": {"number": 7, "url": "issue-url"}, "mr": MR, "mr_error": None}
 
-    def fake_create_mr(project, issue_number, suffix, instruction, issue_title, session_factory):
-        calls.append(("mr", issue_number, suffix, instruction, issue_title))
+    def fake_create_mr(project, issue_number, suffix, instruction, session_factory):
+        calls.append(("mr", issue_number, suffix, instruction))
         return MR
 
     monkeypatch.setattr(tools, "create_issue_with_mr", fake_create_issue_with_mr)
     monkeypatch.setattr(tools, "create_mr", fake_create_mr)
-    monkeypatch.setattr(tools, "get_issue", lambda repo, number: {"title": "題名", "state": "OPEN"})
     return calls
 
 
@@ -60,19 +61,21 @@ def test_create_issue_with_mr_reports_mr_failure(session_factory, monkeypatch):
     assert "push失敗" in text
 
 
-def test_create_mr_passes_fetched_issue_title(session_factory, created):
+def test_create_mr_uses_common_creation(session_factory, created):
     tools.run_create_mr(1, {"issue_number": 7, "title": "追加"}, session_factory)
 
-    assert created == [("mr", 7, "追加", "", "題名")]
+    assert created == [("mr", 7, "追加", "")]
 
 
-def test_create_mr_refuses_closed_issue(session_factory, created, monkeypatch):
-    monkeypatch.setattr(tools, "get_issue", lambda repo, number: {"title": "題名", "state": "CLOSED"})
+def test_create_mr_tool_returns_closed_issue_as_error(session_factory, monkeypatch):
+    monkeypatch.setattr(creation, "get_issue", lambda repo, number: {"title": "題名", "state": "CLOSED"})
+    monkeypatch.setattr(creation, "_push_draft_pr", lambda *args: pytest.fail("MRを作成してはいけない"))
 
-    with pytest.raises(tools.ToolFailure):
-        tools.run_create_mr(1, {"issue_number": 7}, session_factory)
+    runner = partial(tools.run_create_mr, session_factory=session_factory)
+    result = asyncio.run(tools._call(runner, 1, {"issue_number": 7}))
 
-    assert created == []
+    assert result["is_error"] is True
+    assert result["content"][0]["text"] == creation.IssueClosedError(7).args[0]
 
 
 @pytest.fixture
