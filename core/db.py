@@ -51,9 +51,32 @@ def _add_missing_columns(bind) -> None:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
+# 削除済み機能のテーブル（参照する側から順に並べる）
+#
+# 追記は人間の事前確認を得た場合のみ行う（IMPLEMENTATION_PLAN.md 3章No.3）。
+DROPPED_TABLES = [
+    "ideas",
+    "idea_jobs",
+    "idea_sessions",
+]
+
+# 削除済み機能の下書きの種類（input_drafts.kind）
+DROPPED_DRAFT_KINDS = ["idea"]
+
+
+def _drop_removed_feature_data(bind) -> None:
+    """削除済み機能のテーブル・下書きが残っていれば削除する"""
+    with bind.begin() as conn:
+        for table in DROPPED_TABLES:
+            conn.exec_driver_sql(f"DROP TABLE IF EXISTS {table}")
+        for kind in DROPPED_DRAFT_KINDS:
+            conn.exec_driver_sql("DELETE FROM input_drafts WHERE kind = ?", (kind,))
+
+
 def init_db(bind=engine) -> None:
     Base.metadata.create_all(bind=bind)
     _add_missing_columns(bind)
+    _drop_removed_feature_data(bind)
 
 
 def ensure_default_project() -> None:

@@ -2,72 +2,63 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#301 アイデアマン削除ー①</title>
+<title>実行レポート：#301 アイデアマン削除ー②</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
 th { background: #f3f3f3; } .ok { color: #1a7f37; font-weight: bold; }
 code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
+@media (max-width: 600px) { .narrow-hide { display: none; } }
 </style>
 </head>
 <body>
-<h1>実行レポート：アイデアマン削除ー①</h1>
+<h1>実行レポート：アイデアマン削除ー②</h1>
 
 <h2>1. 残課題、リスク</h2>
 <ul>
-<li>稼働中DBの<code>idea_sessions</code>・<code>idea_jobs</code>・<code>ideas</code>テーブルは削除せず残しています（列・テーブル削除は人間の事前確認が必要なルールのため）。不要なら人間の判断でDROPしてください。</li>
-<li><code>input_drafts</code>の<code>kind='idea'</code>の行も残りますが、参照されません。</li>
-<li>反映後、ワーカー・Webサーバーの再起動が必要です。旧コードのワーカーが動いている間は、待機中のアイデア出しジョブを拾う可能性があります。</li>
-<li>設計案<code>Input/アイデアマン_設計案.html</code>も削除しました。残したい場合はこのコミットを戻してください（git履歴から復元可）。</li>
-<li>実画面での表示確認は未実施です（稼働中の管理塔に影響するため）。</li>
+<li>反映後の初回起動時に、稼働中DBの<code>idea_sessions</code>・<code>idea_jobs</code>・<code>ideas</code>テーブルが削除されます。データは戻せないため、必要なら事前にDBファイルをバックアップしてください。</li>
+<li>稼働中DBのコピーでの削除確認は、管理塔フォルダへのアクセス制限で拒否されたため未実施です（一時DBの自動テストで代替）。</li>
+<li>旧コードのワーカーが動いている状態でテーブルを削除すると、旧ワーカーがエラーになる可能性があります。Webサーバー・ワーカーとも新コードで再起動してください。</li>
 </ul>
 
 <h2>2. 対象</h2>
 <table>
 <tr><th>Issue</th><td>#301</td></tr>
-<tr><th>サブタスク</th><td>アイデアマン削除ー①（PR #302）</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-a2697c2b-subtask-1</code></td></tr>
+<tr><th>サブタスク</th><td>アイデアマン削除ー②</td></tr>
+<tr><th>ブランチ</th><td>issue-301-subtask-2</td></tr>
 </table>
 
 <h2>3. 実装結果の要約</h2>
-<p class="ok">成功（自動テスト・起動確認のみ。実画面での確認は未実施）</p>
+<p class="ok">成功</p>
+<p>前回のレビュー確認ポイント（DBのidea系テーブルを残すか・設計案を削除するか）への回答「DB、設計書も削除して」に対応しました。</p>
 <ul>
-<li>アイデアマン機能（Ideaタブ、アイデア出しジョブ、提案の承認・却下、Idea項目のAPI）をサーバー・ワーカー・画面から削除しました。</li>
-<li>CLIタブ・下書き・Issue/MR共通作成処理など、Ideaと共有していた部分はCLI向けに残しています。</li>
-<li>差分：44ファイル、81行追加・3,211行削除（ソース8ファイル・テスト7ファイル・設計案1ファイルを削除）。</li>
+<li>DB：起動時（<code>init_db</code>）にidea系テーブルをDROPし、<code>input_drafts</code>の<code>kind='idea'</code>の行を削除するようにしました。</li>
+<li>設計書：設計案<code>Input/アイデアマン_設計案.html</code>はサブタスク①で削除済みのため、削除のまま確定としました。設計書<code>Input/Claude監視塔_設計書.html</code>にはアイデアマンの記載が無いことを確認しました。</li>
 </ul>
 
 <h2>4. 実施した変更と主な変更ファイル</h2>
 <table>
 <tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td class="narrow-hide"><code>core/ideas.py</code>, <code>core/idea_*.py</code>, <code>worker/idea_runner.py</code>, <code>app/routes/ideas.py</code>, <code>app/static/idea_view.js</code></td><td>アイデアマン専用のモジュールを削除。</td></tr>
-<tr><td>2</td><td class="narrow-hide"><code>tests/test_idea*.py</code>, <code>tests/test_ideas.py</code></td><td>アイデアマン専用のテストを削除。</td></tr>
-<tr><td>3</td><td class="narrow-hide"><code>app/main.py</code>, <code>worker/main.py</code></td><td>ルーター登録・起動時の承認復旧・ワーカーのアイデア出しジョブ取得と復旧を削除。</td></tr>
-<tr><td>4</td><td class="narrow-hide"><code>core/models.py</code>, <code>core/db.py</code>, <code>core/config.py</code></td><td>Idea系モデル、idea_jobsへの後付け列、idea系設定値を削除。</td></tr>
-<tr><td>5</td><td class="narrow-hide"><code>core/claude_client.py</code>, <code>core/claude_permissions.py</code>, <code>core/claude_prompts.py</code></td><td>アイデアマン専用の読み取り専用実行・権限判定・ポリシー文を削除。</td></tr>
-<tr><td>6</td><td class="narrow-hide"><code>core/input_drafts.py</code>, <code>app/static/draft_store.js</code></td><td>下書きの種類からideaを削除。</td></tr>
-<tr><td>7</td><td class="narrow-hide"><code>app/static/index.html</code>, <code>repo_items.js</code>, <code>style.css</code>, <code>cli_view.js</code></td><td>Ideaタブ・一覧・作成欄を削除。CLIの作成MRカードが借用していた<code>idea-*</code>クラスを<code>cli-mr-card-*</code>に改名。</td></tr>
-<tr><td>8</td><td class="narrow-hide"><code>IMPLEMENTATION_PLAN.md</code>, <code>CLAUDE.md</code>, <code>Input/アイデアマン_設計案.html</code></td><td>9章を削除方針に置換、各章の記載を削除、設計案と参照を削除。</td></tr>
-<tr><td>9</td><td class="narrow-hide"><code>tests/test_db.py</code>, <code>test_input_drafts.py</code>, <code>test_draft_store.py</code>, <code>test_claude_client.py</code>, <code>test_config.py</code></td><td>Idea依存部分をCLI等に置換・削除。旧idea系テーブルが起動時に保持されるテストを追加。</td></tr>
+<tr><td>1</td><td class="narrow-hide">core/db.py</td><td><code>DROPPED_TABLES</code>・<code>DROPPED_DRAFT_KINDS</code>を追加し、<code>init_db</code>の最後に削除処理を実行。</td></tr>
+<tr><td>2</td><td class="narrow-hide">tests/test_db.py</td><td>テーブルを残すテストを、テーブル削除・下書き削除を確認するテストに置き換え。</td></tr>
+<tr><td>3</td><td class="narrow-hide">IMPLEMENTATION_PLAN.md</td><td>9章の既存DB・下書きの方針を「起動時に削除」に更新。</td></tr>
 </table>
 
 <h2>5. 自律判断した事項・採用理由・前提</h2>
 <table>
 <tr><th>No.</th><th>判断</th><th>理由</th></tr>
-<tr><td>1</td><td>既存DBのidea系テーブルはDROPしない。</td><td>IMPLEMENTATION_PLAN.md 3章No.3で、テーブル削除は人間への事前確認が必要なため。モデルから外せば参照されず動作に影響しない。</td></tr>
-<tr><td>2</td><td>アイデアマン専用の読み取り専用実行（<code>run_read_only_claude</code>等）も削除。</td><td>他に利用箇所がなく、死蔵コードになるため。必要になればgit履歴から戻せる。</td></tr>
-<tr><td>3</td><td>CLI・Idea共通の項目タブの仕組み（<code>repo_items</code>）は汎用のまま残す。</td><td>CLIタブが利用しており、構造を変えると影響範囲が広がるため。</td></tr>
-<tr><td>4</td><td>MR作成APIの<code>unique_branch</code>オプションは残す。</td><td>アイデアマン由来だが公開APIの引数であり、テストもあるため削除は別判断とした。</td></tr>
-<tr><td>5</td><td>設計案HTMLも削除。</td><td>機能削除により参照先が無くなり、CLAUDE.mdから案内する意味が無いため。git履歴に残る。</td></tr>
+<tr><td>1</td><td>「設計書も削除」は、前回の確認ポイント5（設計案の削除でよいか）への承認と解釈した。</td><td>指示が前回の確認ポイント4・5（添付S1）に対応しており、設計書本体にはアイデアマンの記載が無いため。</td></tr>
+<tr><td>2</td><td>テーブル削除は手動ではなく、起動時の<code>init_db</code>で<code>DROP TABLE IF EXISTS</code>する。</td><td>既存の後付け列（<code>ADDED_COLUMNS</code>）と同じく起動時に自動適用でき、何度実行しても安全なため。</td></tr>
+<tr><td>3</td><td>IMPLEMENTATION_PLAN.md 3章No.3の「テーブル削除は人間に事前確認」は、今回の指示で確認済みとした。</td><td>人間が明示的に削除を指示したため。9章に確認日を記録した。</td></tr>
+<tr><td>4</td><td><code>input_drafts</code>の<code>kind='idea'</code>の行も削除対象に含めた。</td><td>「DBも削除」の範囲に含まれ、参照されない死蔵データのため。</td></tr>
 </table>
 
 <h2>6. 実行したテストと結果</h2>
 <ul>
-<li><code>.venv/Scripts/python.exe -m pytest -q</code>：631 passed（削除前714件。アイデアマン専用テストの削除分が減少）。</li>
-<li>変更したJSファイルの構文チェック（<code>node --check</code>）：問題なし。</li>
-<li>一時DBでのTestClient起動確認：<code>/health</code>・<code>/</code>は200、<code>/static/idea_view.js</code>・<code>/api/idea-sessions/1</code>は404、idea系ルート無し。</li>
-<li>実画面での表示確認：未実施（稼働中の管理塔に影響するため）。</li>
+<li><code>.venv/Scripts/python.exe -m pytest -q</code>：632 passed。</li>
+<li>追加テスト：idea系3テーブルのDROP（2回実行でも成功）、<code>kind='idea'</code>の下書きのみ削除されること。</li>
+<li>稼働中DBのコピーでの確認：未実施（管理塔フォルダへのアクセスがフックで拒否されたため）。</li>
 </ul>
 </body>
 </html>
