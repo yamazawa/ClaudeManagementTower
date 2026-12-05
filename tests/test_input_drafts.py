@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import sessionmaker
 
 from app.routes import drafts, subtasks
-from core import cli_session, idea_sessions
+from core import cli_session
 from core.db import init_db, make_engine
 from core.input_drafts import DRAFT_MAX_LENGTH, DraftKind, get_draft, save_draft
 from core.models import Project, Subtask
@@ -43,15 +43,14 @@ def test_draft_is_saved_and_returned_per_item(session_factory):
     _put(DraftKind.CLI, 5, "別の欄")
 
     assert drafts.get_input_draft(DraftKind.MR, 5) == {"content": "下書き2"}
-    assert drafts.get_input_draft(DraftKind.CLI, 5) == {"content": "別の欄"}
-    assert drafts.get_input_draft(DraftKind.IDEA, 5) == {"content": None}
+    assert drafts.get_input_draft(DraftKind.CLI, 6) == {"content": None}
 
 
 def test_empty_draft_removes_saved_draft(session_factory):
-    _put(DraftKind.IDEA, 2, "観点")
-    _put(DraftKind.IDEA, 2, "")
+    _put(DraftKind.CLI, 2, "発言")
+    _put(DraftKind.CLI, 2, "")
 
-    assert drafts.get_input_draft(DraftKind.IDEA, 2) == {"content": None}
+    assert drafts.get_input_draft(DraftKind.CLI, 2) == {"content": None}
 
 
 def test_too_long_draft_is_rejected():
@@ -105,14 +104,3 @@ def test_cli_message_removes_draft(session_factory):
     cli_session._claim_turn(session_id, "送る内容", session_factory)
 
     assert _stored(session_factory, DraftKind.CLI, session_id) is None
-
-
-def test_idea_run_removes_draft(session_factory):
-    item_id = idea_sessions.create_session(1, "観点", session_factory=session_factory)["id"]
-    with session_factory() as session:
-        save_draft(session, DraftKind.IDEA, item_id, "入力中")
-        session.commit()
-
-    idea_sessions.run_session(item_id, "観点A", session_factory=session_factory)
-
-    assert _stored(session_factory, DraftKind.IDEA, item_id) is None

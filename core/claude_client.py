@@ -5,14 +5,11 @@ from claude_agent_sdk import ClaudeAgentOptions, query
 from core.attachments import MAX_ATTACHMENT_BYTES
 from core.claude_access_rules import default_access_rules
 from core.claude_permissions import (
-    IDEA_MAN_TOOL_NAMES,
     AskUser,
-    _read_only_check,
     _to_pre_tool_use_hooks,
     _with_denied_tools,
     _worktree_check,
     ask_outside_worktree,
-    restrict_to_read_only,
     restrict_to_worktree,
 )
 from core.claude_prompts import AGENT_POLICY_PROMPT
@@ -23,28 +20,6 @@ from core.claude_prompts import AGENT_POLICY_PROMPT
 MAX_BUFFER_ATTACHMENT_COUNT = 10
 MAX_BUFFER_OVERHEAD_RATIO = 1.5
 MAX_BUFFER_SIZE = int(MAX_ATTACHMENT_BYTES * MAX_BUFFER_ATTACHMENT_COUNT * MAX_BUFFER_OVERHEAD_RATIO)
-
-
-async def run_read_only_claude(
-    prompt: str,
-    root: str,
-    policy_prompt: str,
-    on_message: Callable[[object], None] | None = None,
-) -> tuple[str | None, str | None]:
-    """読み取り専用でClaudeを実行する
-
-    使えるツールを読み取り系に絞り、許可確認でも読み取り以外を拒否する。
-    """
-    options = ClaudeAgentOptions(
-        cwd=root,
-        tools=IDEA_MAN_TOOL_NAMES,
-        can_use_tool=restrict_to_read_only(root),
-        hooks=_to_pre_tool_use_hooks(_read_only_check(root)),
-        permission_mode="default",
-        max_buffer_size=MAX_BUFFER_SIZE,
-        system_prompt={"type": "preset", "preset": "claude_code", "append": policy_prompt},
-    )
-    return await _collect_result(query(prompt=prompt, options=options), on_message)
 
 
 async def _collect_result(messages, on_message) -> tuple[str | None, str | None]:
