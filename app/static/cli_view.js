@@ -388,17 +388,17 @@ function insertAfterCliMessage(log, messageId, el) {
 }
 
 /**
- * 作成したMRのカード（見た目はIdeaタブの提案カードに揃える）
+ * 作成したMRのカード
  */
 function createCliCreatedMrCard(mr) {
-  const card = createCliElement("article", "idea-card cli-mr-card");
-  const header = createCliElement("div", "idea-card-header");
+  const card = createCliElement("article", "cli-mr-card");
+  const header = createCliElement("div", "cli-mr-card-header");
   header.append(
-    createCliElement("span", "idea-category", CLI_VIEW_MESSAGES.createdMrCardKind),
-    createCliElement("span", "idea-title", mr.title),
-    createCliElement("span", "idea-status", CLI_VIEW_MESSAGES.createdMrCardNumbers(mr)),
+    createCliElement("span", "cli-mr-card-kind", CLI_VIEW_MESSAGES.createdMrCardKind),
+    createCliElement("span", "cli-mr-card-title", mr.title),
+    createCliElement("span", "cli-mr-card-status", CLI_VIEW_MESSAGES.createdMrCardNumbers(mr)),
   );
-  const actions = createCliElement("div", "idea-actions");
+  const actions = createCliElement("div", "cli-mr-card-actions");
   const button = createCliElement("button", "subtask-action-button primary", CLI_VIEW_MESSAGES.createdMrCardOpen);
   button.type = "button";
   button.title = CLI_VIEW_MESSAGES.createdMrTooltip;

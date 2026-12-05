@@ -397,9 +397,8 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   background: var(--bg);
 }
 
-/* CLI・Ideaタブの項目の入力欄（MRの指示内容より低くする） */
-.instruction-form.cli-view-form textarea,
-.instruction-form.idea-view-form textarea {
+/* CLIタブの項目の入力欄（MRの指示内容より低くする） */
+.instruction-form.cli-view-form textarea {
   min-height: var(--repo-item-input-min-height);
 }
 
@@ -650,41 +649,8 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   text-decoration: underline;
 }
 
-/* Ideaタブの項目の提案一覧 */
-.idea-tabs {
-  display: flex;
-  gap: 6px;
-  margin: 12px 0 8px;
-}
-
-.idea-view-execute {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.idea-tab-button {
-  font: inherit;
-  font-size: 13px;
-  padding: 2px 12px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.idea-tab-button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-  font-weight: bold;
-}
-
-.idea-card {
+/* CLIタブの対話で作成したMRのカード */
+.cli-mr-card {
   margin-bottom: 8px;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -692,13 +658,13 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   background: var(--surface);
 }
 
-.idea-card-header {
+.cli-mr-card-header {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
-.idea-category {
+.cli-mr-card-kind {
   flex: none;
   padding: 0 8px;
   border-radius: 99px;
@@ -708,45 +674,20 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   font-weight: bold;
 }
 
-.idea-title {
+.cli-mr-card-title {
   flex: 1;
   min-width: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.idea-status {
+.cli-mr-card-status {
   flex: none;
   color: var(--muted);
   font-size: 12.5px;
 }
 
-.idea-summary,
-.idea-note {
-  margin: 4px 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.idea-note {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.idea-section summary {
-  color: var(--muted);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.idea-section-text {
-  padding: 4px 8px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13.5px;
-}
-
-.idea-actions {
+.cli-mr-card-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -754,23 +695,13 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
   margin-top: 6px;
 }
 
-.idea-reject-reason {
-  flex: 1;
-  min-width: 12em;
-  font: inherit;
-  font-size: 13px;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-/* スマホ幅では提案の見出し行・操作を縦に積む */
+/* スマホ幅ではカードの見出し行・操作を縦に積む */
 @media (max-width: 650px) {
-  .idea-card-header {
+  .cli-mr-card-header {
     flex-wrap: wrap;
   }
 
-  .idea-actions > * {
+  .cli-mr-card-actions > * {
     flex: 1 1 100%;
   }
 }
@@ -888,7 +819,7 @@ section[hidden] {
   display: none;
 }
 
-/* ヘッダーのリポジトリの項目（Issue・CLI・Idea）の切替
+/* ヘッダーのリポジトリの項目（Issue・CLI）の切替
 
 ボタンは四角にして隙間なく1行に並べる（境界線は重ねて1本にする）。
 選択中（aria-pressed）のボタンはアクセント色にする。
@@ -995,7 +926,7 @@ section[hidden] {
 
 /* メイン画面のペイン配置
 
-一覧系のペイン（リポジトリ一覧・Issue一覧・Issue内容）を幅a、内容のペイン（MR内容・CLI・Ideaの内容）を幅bとする。
+一覧系のペイン（リポジトリ一覧・Issue一覧・Issue内容）を幅a、内容のペイン（MR内容・CLIの内容）を幅bとする。
 画面幅に応じて、以下の4通りに切り替える。
 - a+b未満：スマホ型（全ペインを縦に並べ、画面全体をスクロールする）
 - a+b以上：a（一覧系3ペインを縦に積む）｜b
@@ -1006,7 +937,7 @@ section[hidden] {
 幅の余りはbに割り当てる。
 
 縦に積むペインは.pane-stackで囲み、積まない画面幅ではdisplay: contentsで囲みを無くす。
-CLI・Ideaの内容は、非表示のIssue内容の列もまとめて使う。
+CLIの内容は、非表示のIssue内容の列もまとめて使う。
 切替幅はメディアクエリで変数を使えないため、各@mediaに次の式の値を直接書く。
 - 2列：a + b + gap + padding×2
 - 3列：a×2 + b + gap×2 + padding×2

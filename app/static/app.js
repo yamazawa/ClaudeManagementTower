@@ -43,7 +43,7 @@ function clearIssueSelection() {
  * リポジトリの選択を外し、Issue一覧以降を未選択の表示に戻す
  *
  * Issue一覧・Issue内容・MR内容のペインは非表示にする。
- * CLI・Ideaの選択も外す。
+ * CLIの選択も外す。
  */
 function clearProjectSelection() {
   nextSelectionRequest();
@@ -88,7 +88,7 @@ async function loadProjects() {
  * その後、画面をブロックせずに最新の一覧を取得して差し替える。
  * 保持している一覧が無い場合のみ、画面をブロックして取得する。
  * 再取得の前に別リポジトリへ切り替えた場合は、再取得しない。
- * 別リポジトリへ切り替えた場合は、前のIssue・MR・CLI・Ideaの選択を外す。
+ * 別リポジトリへ切り替えた場合は、前のIssue・MR・CLIの選択を外す。
  */
 async function selectProject(project) {
   if (project.id !== currentProjectId) {
@@ -109,7 +109,7 @@ async function selectProject(project) {
 /**
  * 選択したリポジトリの見出しとIssue一覧のペインを表示する
  *
- * CLI・Ideaのタブの表示中は、その一覧も取得し直す。
+ * CLIのタブの表示中は、その一覧も取得し直す。
  */
 function showProject(project) {
   highlightSelectedProject();
@@ -325,7 +325,7 @@ function collapseCreatedIssueForm(form, statusEl, created) {
 /**
  * IssueとMRの作成
  *
- * 作成処理はアイデアマン・CLIタブと共通のサーバー側の処理で行う。
+ * 作成処理はCLIタブと共通のサーバー側の処理で行う。
  * 作成中は画面を更新せず、作成完了後にまとめて反映する。
  * Issue作成に失敗した場合はnull、MR作成のみ失敗した場合はsubtaskIdをnullで返す。
  */

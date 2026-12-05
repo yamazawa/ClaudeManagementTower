@@ -8,7 +8,7 @@
  */
 
 // 下書きの種類（APIのパスの一部）
-const DRAFT_KINDS = { mr: "mr", cli: "cli", idea: "idea" };
+const DRAFT_KINDS = { mr: "mr", cli: "cli" };
 
 // 入力が止まってから保存するまでの待ち時間
 const DRAFT_SAVE_DELAY_MS = 800;
