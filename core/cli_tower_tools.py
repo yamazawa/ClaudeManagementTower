@@ -14,10 +14,10 @@ from sqlalchemy.orm import sessionmaker
 
 from core.cli_created_mrs import record_created_mr
 from core.db import SessionLocal
-from core.github_client import get_issue
 from core.issue_mr_creation import (
     CREATION_ERRORS,
     EmptyTitleError,
+    IssueClosedError,
     create_issue,
     create_issue_with_mr,
     create_mr,
@@ -28,10 +28,7 @@ TOWER_SERVER_NAME = "tower"
 TOWER_SERVER_VERSION = "1.0.0"
 TOOL_NAME_PREFIX = f"mcp__{TOWER_SERVER_NAME}__"
 
-ISSUE_OPEN_STATE = "OPEN"
-
 PROJECT_NOT_FOUND_MESSAGE = "対象リポジトリが見つかりません"
-ISSUE_CLOSED_MESSAGE = "Issue #{number} はクローズ済みです。新しいIssueを作成してください。"
 ISSUE_CREATED_MESSAGE = "Issue #{number} を作成しました: {url}"
 MR_CREATED_MESSAGE = "MR（Draft PR #{pr_number}）「{title}」を作成しました: {url}"
 MR_FAILED_MESSAGE = "MRの作成に失敗しました: {reason}"
@@ -112,18 +109,14 @@ def run_create_mr(
 ) -> str:
     """オープンなIssueにMRを作成する
 
-    クローズ済みのIssueにはMRを紐づけない。
+    クローズ済みのIssueは共通の作成処理がIssueClosedErrorで拒否する。
     """
     project = _load_project(project_id, session_factory)
-    issue = get_issue(project.github_repo, args["issue_number"])
-    if issue["state"] != ISSUE_OPEN_STATE:
-        raise ToolFailure(ISSUE_CLOSED_MESSAGE.format(number=args["issue_number"]))
     mr = create_mr(
         project,
         args["issue_number"],
         suffix=args.get("title", ""),
         instruction=args.get("instruction", ""),
-        issue_title=issue["title"],
         session_factory=session_factory,
     )
     _record_for_dialog(mr, cli_session_id, session_factory)
@@ -137,7 +130,7 @@ async def _call(runner: Callable[[int, dict], str], project_id: int, args: dict)
     """
     try:
         text = await asyncio.to_thread(runner, project_id, args)
-    except (ToolFailure, EmptyTitleError, *CREATION_ERRORS) as exc:
+    except (ToolFailure, EmptyTitleError, IssueClosedError, *CREATION_ERRORS) as exc:
         return {"content": [{"type": "text", "text": str(exc)}], "is_error": True}
     return {"content": [{"type": "text", "text": text}]}
 
