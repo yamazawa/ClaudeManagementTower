@@ -31,3 +31,7 @@ WORKTREE_MISSING = "worktreeがありません"
 
 ISSUE_CREATE_FAILED = "Issue作成に失敗しました: {reason}"
 SUBTASK_CREATE_FAILED = "サブタスク作成に失敗しました: {reason}"
+
+VOICE_DICTIONARY_WRONG_EMPTY = "誤変換の文字列が空です"
+VOICE_DICTIONARY_DUPLICATE = "同じ誤変換の文字列が登録済みです"
+VOICE_DICTIONARY_NOT_FOUND = "辞書の項目が見つかりません"

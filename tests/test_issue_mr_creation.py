@@ -115,17 +115,40 @@ def test_create_issue_with_mr_skips_close_when_both_fail(session_factory, github
     assert github["closed"] == []
 
 
-def test_create_mr_uses_given_issue_title_and_instruction(session_factory, github, monkeypatch):
-    monkeypatch.setattr(creation, "get_issue", _raiser(AssertionError("get_issue should not be called")))
+def _issue_state(monkeypatch, state):
+    monkeypatch.setattr(creation, "get_issue", lambda repo, number: {"title": "さしすせそ", "state": state})
 
-    mr = creation.create_mr(
-        _project(), 5, instruction="指示", issue_title="さしすせそ", session_factory=session_factory
-    )
+
+def test_create_mr_on_open_issue_uses_fetched_title_and_instruction(session_factory, github, monkeypatch):
+    _issue_state(monkeypatch, "OPEN")
+
+    mr = creation.create_mr(_project(), 5, instruction="指示", session_factory=session_factory)
 
     assert mr["title"] == "さしすせそー①"
     assert github["pushed"][0]["body"] == "Related to #5"
     with session_factory() as session:
         assert session.get(Subtask, mr["id"]).instruction == "指示"
+
+
+def test_create_mr_refuses_closed_issue_before_creating_branch(session_factory, github, monkeypatch):
+    _issue_state(monkeypatch, "CLOSED")
+
+    with pytest.raises(creation.IssueClosedError) as exc:
+        creation.create_mr(_project(), 5, session_factory=session_factory)
+
+    assert str(exc.value) == "Issue #5 はクローズ済みのため、MRを作成できません。新しいIssueを作成してください。"
+    assert github["pushed"] == []
+    with session_factory() as session:
+        assert session.query(Subtask).count() == 0
+
+
+def test_create_issue_with_mr_does_not_check_issue_state(session_factory, github, monkeypatch):
+    monkeypatch.setattr(creation, "get_issue", _raiser(AssertionError("get_issue should not be called")))
+
+    result = creation.create_issue_with_mr(_project(), "あ", run_later=_run_now, session_factory=session_factory)
+
+    assert result["mr_error"] is None
+    assert result["mr"]["title"] == "あー①"
 
 
 def test_pending_mr_branch_names_are_unique(github):
