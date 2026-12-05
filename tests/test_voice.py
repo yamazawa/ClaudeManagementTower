@@ -1,4 +1,4 @@
-"""音声入力・読み上げの部品（app/static/voice_input.js・voice_output.js・voice_input_control.js）のテスト
+"""音声入力・読み上げの部品（app/static/voice_input.js・voice_output.js・voice_input_control.js・voice_dictionary.js）のテスト
 
 Node.jsで部品を実行し、ブラウザのAPIは偽物に置き換えて確認する。
 Node.jsが無い環境ではスキップする。
@@ -16,7 +16,7 @@ NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="Node.jsが無い")
 
-# 偽のブラウザAPIを用意してスクリプトを読み込み、標準入力のコードの結果を返す
+# 偽のブラウザAPIを用意してスクリプトを読み込み、標準入力のコードの結果を返す（Promiseは解決を待つ）
 RUNNER = """
 const fs = require("fs");
 const vm = require("vm");
@@ -25,7 +25,7 @@ context.window = context;
 vm.createContext(context);
 for (const path of process.argv.slice(1)) vm.runInContext(fs.readFileSync(path, "utf8"), context);
 const result = vm.runInContext(fs.readFileSync(0, "utf8"), context);
-process.stdout.write(JSON.stringify(result === undefined ? null : result));
+Promise.resolve(result).then((r) => process.stdout.write(JSON.stringify(r === undefined ? null : r)));
 """
 
 FAKE_RECOGNITION = """
@@ -216,8 +216,14 @@ class FakeTextarea extends FakeElement {
   }
   dispatchEvent(event) { if (event.type === "input" && event.bubbles) this.inputEvents += 1; }
 }
+var fetchCalls = [];
+var dictionaryEntries = [{ id: 1, wrong: "異臭", correct: "Issue" }, { id: 2, wrong: "Mr", correct: "MR" }];
+var fetch = async (url, init) => {
+  fetchCalls.push([url, init?.method ?? "GET"]);
+  return { ok: true, json: async () => ({ entries: dictionaryEntries }) };
+};
 var Event = class { constructor(type, init) { this.type = type; this.bubbles = Boolean(init?.bubbles); } };
-var elements = { mic: new FakeElement(), status: new FakeElement() };
+var elements = { mic: new FakeElement(), "mic-dictionary": new FakeElement(), status: new FakeElement() };
 var document = { getElementById: (id) => elements[id] || null };
 var beforeStart = 0;
 var control = createVoiceInputControl({ ids: { mic: "mic", status: "status" }, onBeforeStart: () => (beforeStart += 1) });
@@ -225,7 +231,7 @@ var textarea = new FakeTextarea("abc");
 setupVoiceInputControl(control, textarea);
 """
 
-CONTROL_SCRIPTS = ["voice_input.js", "voice_input_control.js"]
+CONTROL_SCRIPTS = ["voice_input.js", "voice_dictionary.js", "voice_input_control.js"]
 
 
 def test_voice_input_control_toggles_mic_and_status():
@@ -304,3 +310,94 @@ def test_voice_input_control_stop_discards_and_keeps_textarea():
 def test_voice_input_control_unsupported_disables_mic():
     code = "[elements.mic.disabled, elements.mic.title.includes('対応していません')]"
     assert run(CONTROL_SCRIPTS, FAKE_CONTROL_DOM, code) == [True, True]
+
+
+def apply_dictionary(text: str, entries: list[dict]) -> str:
+    code = f"applyVoiceDictionary({json.dumps(text)}, buildVoiceDictionary({json.dumps(entries)}))"
+    return run("voice_dictionary.js", "", code)
+
+
+def test_dictionary_replaces_ignoring_case():
+    entries = [{"wrong": "異臭", "correct": "Issue"}, {"wrong": "Mr", "correct": "MR"}]
+    assert apply_dictionary("異臭のmrとMRとMr", entries) == "IssueのMRとMRとMR"
+
+
+def test_dictionary_prefers_longer_wrong_text():
+    entries = [{"wrong": "あい", "correct": "X"}, {"wrong": "あいう", "correct": "Y"}]
+    assert apply_dictionary("あいうえお、あいえ", entries) == "Yえお、Xえ"
+
+
+def test_dictionary_does_not_replace_replaced_text_again():
+    entries = [{"wrong": "a", "correct": "b"}, {"wrong": "b", "correct": "c"}]
+    assert apply_dictionary("ab", entries) == "bc"
+
+
+def test_dictionary_treats_wrong_text_literally():
+    entries = [{"wrong": "a.b(", "correct": "X"}, {"wrong": "", "correct": "空"}]
+    assert apply_dictionary("a.b( axb(", entries) == "X axb("
+
+
+def test_dictionary_without_entries_keeps_text():
+    assert apply_dictionary("そのまま", []) == "そのまま"
+
+
+def test_dictionary_is_loaded_once_and_reloaded_on_force():
+    code = """
+    (async () => {
+      await Promise.all([loadVoiceDictionary(), loadVoiceDictionary()]);
+      const first = applyVoiceDictionary("異臭");
+      dictionaryEntries = [{ id: 3, wrong: "異臭", correct: "イシュー" }];
+      await loadVoiceDictionary();
+      const cached = applyVoiceDictionary("異臭");
+      await loadVoiceDictionary({ force: true });
+      return { first, cached, reloaded: applyVoiceDictionary("異臭"), calls: fetchCalls.length };
+    })()
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_CONTROL_DOM, code)
+    assert result == {"first": "Issue", "cached": "Issue", "reloaded": "イシュー", "calls": 2}
+
+
+def test_dictionary_keeps_previous_entries_when_loading_fails():
+    code = """
+    (async () => {
+      await loadVoiceDictionary();
+      fetch = async () => { throw new Error("offline"); };
+      const loaded = await loadVoiceDictionary({ force: true });
+      return { loaded, text: applyVoiceDictionary("Mr") };
+    })()
+    """
+    assert run(CONTROL_SCRIPTS, FAKE_CONTROL_DOM, code) == {"loaded": False, "text": "MR"}
+
+
+def test_voice_input_control_applies_dictionary_to_final_and_interim():
+    code = """
+    (async () => {
+      await loadVoiceDictionary();
+      elements.mic.fire("click");
+      created[0].onresult({ resultIndex: 0, results: [result("異臭を", false)] });
+      const interim = elements.status.textContent;
+      created[0].onresult({ resultIndex: 0, results: [result("異臭をmrで", true)] });
+      return { interim, value: textarea.value };
+    })()
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"interim": "聞き取り中: Issueを", "value": "abcIssueをMRで"}
+
+
+def test_voice_input_control_dictionary_button_stops_listening_and_opens_dialog():
+    code = """
+    var opened = 0;
+    openVoiceDictionaryDialog = () => { opened += 1; };
+    elements.mic.fire("click");
+    elements["mic-dictionary"].fire("click");
+    ({ opened, listening: control.input.listening, aborted: created[0].aborted })
+    """
+    result = run(CONTROL_SCRIPTS, FAKE_RECOGNITION + FAKE_CONTROL_DOM, code)
+    assert result == {"opened": 1, "listening": False, "aborted": True}
+
+
+def test_voice_mic_button_html_includes_dictionary_button():
+    code = 'renderVoiceMicButtonHtml("cli-view-mic")'
+    html = run(CONTROL_SCRIPTS, "", code)
+    assert 'id="cli-view-mic"' in html
+    assert 'id="cli-view-mic-dictionary"' in html and ">辞書</button>" in html

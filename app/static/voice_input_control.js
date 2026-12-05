@@ -4,6 +4,8 @@
  * 聞き取りの部品（voice_input.js）を、マイクボタン・状態表示・入力欄に繋ぐ。
  * マイクボタンを押すと聞き取りを始め、もう一度押すと止める。
  * 確定した文は入力欄のカーソル位置（未操作なら末尾）に追記し、自動では送信しない。
+ * 確定した文・途中結果は、置き換え辞書（voice_dictionary.js）で直してから表示する。
+ * マイクボタンの隣の「辞書」ボタンで、置き換え辞書の管理ダイアログを開く。
  */
 
 const VOICE_INPUT_CONTROL_MESSAGES = {
@@ -16,12 +18,21 @@ const VOICE_INPUT_CONTROL_MESSAGES = {
 
 // 聞き取り中のマイクボタンのクラス
 const VOICE_INPUT_CONTROL_LISTENING_CLASS = "listening";
+// 辞書ボタンの要素IDの接尾辞（マイクボタンの要素IDに付ける）
+const VOICE_INPUT_CONTROL_DICTIONARY_ID_SUFFIX = "-dictionary";
 
 /**
- * 操作ボタンの並びに置くマイクボタン
+ * 操作ボタンの並びに置くマイクボタンと、その隣の辞書ボタン
  */
 function renderVoiceMicButtonHtml(id) {
-  return `<button type="button" id="${id}" class="subtask-action-button voice-mic" aria-pressed="false">${VOICE_INPUT_CONTROL_MESSAGES.mic}</button>`;
+  return (
+    `<button type="button" id="${id}" class="subtask-action-button voice-mic" aria-pressed="false">${VOICE_INPUT_CONTROL_MESSAGES.mic}</button>` +
+    renderVoiceDictionaryButtonHtml(voiceDictionaryButtonId(id))
+  );
+}
+
+function voiceDictionaryButtonId(micId) {
+  return `${micId}${VOICE_INPUT_CONTROL_DICTIONARY_ID_SUFFIX}`;
 }
 
 /**
@@ -43,9 +54,8 @@ function renderVoiceStatusHtml(id) {
 function createVoiceInputControl(options) {
   const control = { ids: options.ids, options, textarea: null };
   control.input = createVoiceInput({
-    onFinal: (text) => insertVoiceInputText(control.textarea, text),
-    onInterim: (text) =>
-      setVoiceInputControlStatus(control, text ? VOICE_INPUT_CONTROL_MESSAGES.interim(text) : voiceInputControlListeningText(control)),
+    onFinal: (text) => insertVoiceInputText(control.textarea, applyVoiceDictionary(text)),
+    onInterim: (text) => showVoiceInputControlInterim(control, applyVoiceDictionary(text)),
     onListeningChange: (listening) => renderVoiceInputControlMic(control, listening),
     onError: (message) => setVoiceInputControlStatus(control, message),
   });
@@ -57,6 +67,7 @@ function createVoiceInputControl(options) {
  *
  * 前の入力欄の聞き取りは止める。
  * 使えないブラウザではマイクボタンを無効にし、理由をtitleで示す。
+ * 置き換え辞書は未取得なら取得する。
  */
 function setupVoiceInputControl(control, textarea) {
   stopVoiceInputControl(control);
@@ -66,6 +77,20 @@ function setupVoiceInputControl(control, textarea) {
   mic.title = control.input.supported ? VOICE_INPUT_CONTROL_MESSAGES.micTitle : control.input.unsupportedReason;
   mic.disabled = !control.input.supported;
   mic.addEventListener("click", () => toggleVoiceInputControl(control));
+  document
+    .getElementById(voiceDictionaryButtonId(control.ids.mic))
+    ?.addEventListener("click", () => onClickVoiceInputControlDictionary(control));
+  loadVoiceDictionary();
+}
+
+/**
+ * 辞書ボタンで管理ダイアログを開く
+ *
+ * ダイアログの操作中に入力欄へ追記しないよう、聞き取りは止める。
+ */
+function onClickVoiceInputControlDictionary(control) {
+  stopVoiceInputControl(control);
+  openVoiceDictionaryDialog();
 }
 
 /**
@@ -123,6 +148,10 @@ function renderVoiceInputControlMic(control, listening) {
     mic.textContent = listening ? VOICE_INPUT_CONTROL_MESSAGES.micListening : VOICE_INPUT_CONTROL_MESSAGES.mic;
   }
   setVoiceInputControlStatus(control, listening ? VOICE_INPUT_CONTROL_MESSAGES.listening : "");
+}
+
+function showVoiceInputControlInterim(control, text) {
+  setVoiceInputControlStatus(control, text ? VOICE_INPUT_CONTROL_MESSAGES.interim(text) : voiceInputControlListeningText(control));
 }
 
 /**
