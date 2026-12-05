@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：#301 アイデアマン削除ー②</title>
+<title>実行レポート：#299 実行レポート改善ー②</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
@@ -13,52 +13,76 @@ code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
 </style>
 </head>
 <body>
-<h1>実行レポート：アイデアマン削除ー②</h1>
+<h1>実行レポート：実行レポート改善ー②</h1>
 
 <h2>1. 残課題、リスク</h2>
 <ul>
-<li>反映後の初回起動時に、稼働中DBの<code>idea_sessions</code>・<code>idea_jobs</code>・<code>ideas</code>テーブルが削除されます。データは戻せないため、必要なら事前にDBファイルをバックアップしてください。</li>
-<li>稼働中DBのコピーでの削除確認は、管理塔フォルダへのアクセス制限で拒否されたため未実施です（一時DBの自動テストで代替）。</li>
-<li>旧コードのワーカーが動いている状態でテーブルを削除すると、旧ワーカーがエラーになる可能性があります。Webサーバー・ワーカーとも新コードで再起動してください。</li>
+<li>前回（#300）で作成した<code>review_points</code>テーブルは使われなくなりますが、削除していません。<br>
+テーブル削除はIMPLEMENTATION_PLAN.md 3章No.3により人間の事前確認が必要なためです。<br>
+削除してよければ、<code>core/db.py</code>の<code>DROPPED_TABLES</code>への追記を指示してください。</li>
+<li>前回の仕組みで保存済みの確認ポイント（MR単位）は、新しいクローズ確認項目へ移行していません（ガイドラインの「移行コードは書かない」方針）。</li>
+<li>新しい形式（add・uncheck・remove）での出力は、本MRの反映後にワーカーを再起動してから有効になります。<br>
+本ジョブ自体は旧ワーカーで動いているため、本ジョブの確認項目は文字列の配列で出力しました（新しい読み込み処理も追加として扱います）。</li>
+<li>画面の表示・操作はブラウザで確認していません（APIとHTML配信の確認、JSの構文チェックのみ）。</li>
+<li>Claudeが既存項目のIDを誤って指定した場合、意図しない項目が未チェックに戻る・削除される可能性があります（同じIssueの項目に限定済み）。</li>
 </ul>
 
-<h2>2. 対象</h2>
+<h2>2. 対象Issue・サブタスク・ブランチ</h2>
 <table>
-<tr><th>Issue</th><td>#301</td></tr>
-<tr><th>サブタスク</th><td>アイデアマン削除ー②</td></tr>
-<tr><th>ブランチ</th><td>issue-301-subtask-2</td></tr>
+<tr><th>Issue</th><td>#299 実行レポート改善</td></tr>
+<tr><th>サブタスク</th><td>実行レポート改善ー②（PR #304）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-299-subtask-2</code></td></tr>
 </table>
 
 <h2>3. 実装結果の要約</h2>
 <p class="ok">成功</p>
-<p>前回のレビュー確認ポイント（DBのidea系テーブルを残すか・設計案を削除するか）への回答「DB、設計書も削除して」に対応しました。</p>
 <ul>
-<li>DB：起動時（<code>init_db</code>）にidea系テーブルをDROPし、<code>input_drafts</code>の<code>kind='idea'</code>の行を削除するようにしました。</li>
-<li>設計書：設計案<code>Input/アイデアマン_設計案.html</code>はサブタスク①で削除済みのため、削除のまま確定としました。設計書<code>Input/Claude監視塔_設計書.html</code>にはアイデアマンの記載が無いことを確認しました。</li>
+<li>前回追加した確認ポイントのチェックボックスを、MR単位からIssue単位（クローズ確認項目）に変更しました。</li>
+<li>MRの実行が完了すると、Claudeの出力に応じてIssueのクローズ確認項目が追加されます。</li>
+<li>追加のMRでは既存項目を指示に添え、Claudeが項目の追加・未チェックへの戻し・削除を指定できます。</li>
+<li>未チェックの項目が残る間は、IssueのCloseボタンが無効になり、サーバー側もクローズを拒否します。</li>
+<li>Issue内容のMR一覧の下に「クローズ確認」欄を追加し、チェックボックスで表示します。</li>
 </ul>
 
 <h2>4. 実施した変更と主な変更ファイル</h2>
 <table>
 <tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td class="narrow-hide">core/db.py</td><td><code>DROPPED_TABLES</code>・<code>DROPPED_DRAFT_KINDS</code>を追加し、<code>init_db</code>の最後に削除処理を実行。</td></tr>
-<tr><td>2</td><td class="narrow-hide">tests/test_db.py</td><td>テーブルを残すテストを、テーブル削除・下書き削除を確認するテストに置き換え。</td></tr>
-<tr><td>3</td><td class="narrow-hide">IMPLEMENTATION_PLAN.md</td><td>9章の既存DB・下書きの方針を「起動時に削除」に更新。</td></tr>
+<tr><td>1</td><td class="narrow-hide"><code>core/models.py</code></td><td><code>ReviewPoint</code>を<code>IssueCloseCheck</code>（テーブル<code>issue_close_checks</code>、project_id・issue_number・追加元job_id）に置き換え</td></tr>
+<tr><td>2</td><td class="narrow-hide"><code>core/issue_close_checks.py</code>（旧<code>review_points.py</code>）</td><td>add・uncheck・removeの読み込み、Issueへの反映、一覧・チェック更新・未チェック数の集計、指示に添える既存項目の一覧</td></tr>
+<tr><td>3</td><td class="narrow-hide"><code>core/claude_prompts.py</code></td><td>review_points.jsonの出力形式をadd・uncheck・removeのオブジェクトに変更</td></tr>
+<tr><td>4</td><td class="narrow-hide"><code>worker/main.py</code></td><td>実行指示に既存項目を添付、実行中に更新された場合のみ確認項目の変更を反映</td></tr>
+<tr><td>5</td><td class="narrow-hide"><code>app/routes/projects.py</code></td><td>クローズ確認の取得・チェック更新API、未チェック時のクローズ拒否(409)、MR数に未チェック数を追加</td></tr>
+<tr><td>6</td><td class="narrow-hide"><code>app/routes/jobs.py</code></td><td>ジョブ単位の確認ポイントAPIを削除</td></tr>
+<tr><td>7</td><td class="narrow-hide"><code>app/static/issue_close_checks.js</code>（旧<code>review_points.js</code>）</td><td>クローズ確認の取得・描画・チェック保存</td></tr>
+<tr><td>8</td><td class="narrow-hide"><code>app/static/issue_view.js</code></td><td>Issue内容の取得時にクローズ確認も取得、Closeボタンの無効化条件に未チェック項目を追加、クローズ時の警告を削除</td></tr>
+<tr><td>9</td><td class="narrow-hide"><code>app/static/index.html</code>・<code>style.css</code></td><td>MR一覧の下に「クローズ確認」の開閉欄を追加</td></tr>
+<tr><td>10</td><td class="narrow-hide"><code>app/static/subtask_view.js</code>・<code>job_runner.js</code></td><td>MR内容の確認ポイント表示を削除</td></tr>
+<tr><td>11</td><td class="narrow-hide"><code>IMPLEMENTATION_PLAN.md</code></td><td>クローズ確認の方針を更新</td></tr>
+<tr><td>12</td><td class="narrow-hide"><code>tests/test_issue_close_checks.py</code>・<code>test_issue_routes.py</code></td><td>テストを追加・更新</td></tr>
 </table>
 
 <h2>5. 自律判断した事項・採用理由・前提</h2>
 <table>
-<tr><th>No.</th><th>判断</th><th>理由</th></tr>
-<tr><td>1</td><td>「設計書も削除」は、前回の確認ポイント5（設計案の削除でよいか）への承認と解釈した。</td><td>指示が前回の確認ポイント4・5（添付S1）に対応しており、設計書本体にはアイデアマンの記載が無いため。</td></tr>
-<tr><td>2</td><td>テーブル削除は手動ではなく、起動時の<code>init_db</code>で<code>DROP TABLE IF EXISTS</code>する。</td><td>既存の後付け列（<code>ADDED_COLUMNS</code>）と同じく起動時に自動適用でき、何度実行しても安全なため。</td></tr>
-<tr><td>3</td><td>IMPLEMENTATION_PLAN.md 3章No.3の「テーブル削除は人間に事前確認」は、今回の指示で確認済みとした。</td><td>人間が明示的に削除を指示したため。9章に確認日を記録した。</td></tr>
-<tr><td>4</td><td><code>input_drafts</code>の<code>kind='idea'</code>の行も削除対象に含めた。</td><td>「DBも削除」の範囲に含まれ、参照されない死蔵データのため。</td></tr>
+<tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
+<tr><td>1</td><td>指示文の「異臭」「2週」は音声入力の誤変換で「Issue」と解釈</td><td>MRとの対比・クローズの文脈から</td></tr>
+<tr><td>2</td><td>既存テーブルを変更せず、新テーブル<code>issue_close_checks</code>を追加</td><td>既存テーブルの作り直し・列削除は人間の事前確認が必要なため（3章No.3）</td></tr>
+<tr><td>3</td><td>Claudeが指定できる更新は、追加・未チェックへの戻し・削除の3種</td><td>「対応した内容に合わせて状態を更新」を、変更により確認し直しが必要になった項目の再確認と、不要になった項目の削除と解釈</td></tr>
+<tr><td>4</td><td>Claudeによるチェック済みへの変更は不可</td><td>人間の確認をクローズ条件にする目的を損なうため</td></tr>
+<tr><td>5</td><td>マージせずクローズしたMRで追加された項目は対象外</td><td>前回の「マージせずクローズしたMRは除く」の方針を引き継ぐ</td></tr>
+<tr><td>6</td><td>review_points.jsonの更新時刻が実行前と同じなら反映しない</td><td>ファイルはコミットされて残るため、再実行時に前回の出力を二重に追加しないように</td></tr>
+<tr><td>7</td><td>既存項目と同じ文言の追加は無視</td><td>Claudeが既存項目を再出力した場合の重複防止</td></tr>
+<tr><td>8</td><td>ファイル名は<code>review_points.json</code>のまま、文字列の配列も追加として受け付ける</td><td>旧ワーカーで実行中のジョブの出力も扱えるように</td></tr>
+<tr><td>9</td><td>クローズ時の確認文への警告は削除し、Closeボタンの無効化とサーバー側の拒否に置き換え</td><td>「全部チェックしないとクローズできない」の指示に合わせる</td></tr>
 </table>
 
 <h2>6. 実行したテストと結果</h2>
-<ul>
-<li><code>.venv/Scripts/python.exe -m pytest -q</code>：632 passed。</li>
-<li>追加テスト：idea系3テーブルのDROP（2回実行でも成功）、<code>kind='idea'</code>の下書きのみ削除されること。</li>
-<li>稼働中DBのコピーでの確認：未実施（管理塔フォルダへのアクセスがフックで拒否されたため）。</li>
-</ul>
+<table>
+<tr><th>テスト</th><th>結果</th></tr>
+<tr><td><code>./.venv/Scripts/python.exe -m pytest -q</code>（全体）</td><td class="ok">639 passed</td></tr>
+<tr><td><code>tests/test_issue_close_checks.py</code>：読み込み・蓄積・未チェック戻し・削除・他Issue除外・取消MR除外・クローズ拒否・指示の一覧・ワーカーの更新判定</td><td class="ok">成功</td></tr>
+<tr><td>一時DBでのAPI確認（TestClient）：クローズ確認の取得、未チェック時のクローズ409、MR数の未チェック数、画面HTMLとJSの配信</td><td class="ok">成功</td></tr>
+<tr><td><code>node --check</code>による変更JSの構文チェック</td><td class="ok">成功</td></tr>
+<tr><td>ブラウザでの画面操作</td><td>未実施（自律実行環境でブラウザを操作できないため）</td></tr>
+</table>
 </body>
 </html>
