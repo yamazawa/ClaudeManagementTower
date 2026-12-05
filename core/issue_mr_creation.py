@@ -1,6 +1,6 @@
 """Issue・MRの作成
 
-管理塔の画面・アイデアマン・CLIタブで共通のIssue・MR作成処理を扱う。
+管理塔の画面・CLIタブで共通のIssue・MR作成処理を扱う。
 MRはworktree作成・指示の記録・push・Draft PR作成を行い、DBに登録する。
 IssueとMRを続けて作成する場合、高速化のためIssue作成とMR作成を並行して行う。
 """

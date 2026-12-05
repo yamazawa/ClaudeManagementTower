@@ -1,6 +1,6 @@
-"""リポジトリ表示のCLI・Ideaタブの項目
+"""リポジトリ表示のCLIタブの項目
 
-CLIの対話（cli_sessions）とIdeaの項目（idea_sessions）で共通の、
+CLIの対話（cli_sessions）の、
 タイトルとOpen・Closeの状態を扱う。
 """
 
