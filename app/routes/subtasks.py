@@ -24,7 +24,7 @@ from core.github_client import (
     reopen_pr,
 )
 from core.input_drafts import DraftKind, delete_draft
-from core.issue_mr_creation import CREATION_ERRORS, create_mr
+from core.issue_mr_creation import CREATION_ERRORS, IssueClosedError, create_mr
 from core.job_queue import ExecutionJobStatus
 from core.lifecycle import LifecycleState
 from core.models import ExecutionJob, Project, Subtask
@@ -41,8 +41,6 @@ class CreateSubtaskRequest(BaseModel):
     # MR固有名（MR名のIssue名より後ろの部分）。空欄なら連番を割り当てる
     title: str = ""
     instruction: str = ""
-    # Issue名。Issue作成直後など呼び出し側で既知の場合に指定する。空欄ならGitHubから取得する
-    issue_title: str = ""
     # ブランチ名に連番の代わりに一意な識別子を使うか（作成失敗後の再作成でも重複させない）
     unique_branch: bool = False
 
@@ -52,6 +50,7 @@ def create_subtask(payload: CreateSubtaskRequest):
     """既存IssueにMRを作成する
 
     作成処理は画面・CLIタブで共通の処理を使う。
+    クローズ済みのIssueには作成できないため、400を返す。
     """
     with SessionLocal() as session:
         project = get_project_or_404(session, payload.project_id)
@@ -61,10 +60,11 @@ def create_subtask(payload: CreateSubtaskRequest):
             payload.github_issue_number,
             suffix=payload.title,
             instruction=payload.instruction,
-            issue_title=payload.issue_title,
             unique_branch=payload.unique_branch,
             session_factory=SessionLocal,
         )
+    except IssueClosedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except CREATION_ERRORS as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 

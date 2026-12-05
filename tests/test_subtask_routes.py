@@ -33,8 +33,12 @@ def created(monkeypatch):
         return f"issue-{issue_number}-{slug_suffix}", {"number": 10 + slug_suffix, "url": "u"}
 
     monkeypatch.setattr(creation, "_create_branch_and_draft_pr", fake_create)
-    monkeypatch.setattr(creation, "get_issue", lambda repo, number: {"title": "あいうえお"})
+    monkeypatch.setattr(creation, "get_issue", lambda repo, number: _issue("OPEN"))
     return calls
+
+
+def _issue(state):
+    return {"title": "あいうえお", "state": state}
 
 
 def _create(title):
@@ -69,19 +73,15 @@ def test_create_subtask_with_blank_title_uses_free_number(session_factory, creat
     assert result["title"] == "あいうえおー②"
 
 
-def test_create_subtask_with_issue_title_skips_github_lookup(session_factory, created, monkeypatch):
-    def fail_get_issue(repo, number):
-        raise AssertionError("get_issue should not be called")
+def test_create_subtask_on_closed_issue_is_bad_request(session_factory, created, monkeypatch):
+    monkeypatch.setattr(creation, "get_issue", lambda repo, number: _issue("CLOSED"))
 
-    monkeypatch.setattr(creation, "get_issue", fail_get_issue)
+    with pytest.raises(HTTPException) as exc:
+        _create("")
 
-    result = subtasks.create_subtask(
-        subtasks.CreateSubtaskRequest(
-            project_id=1, github_issue_number=5, title="", issue_title="さしすせそ"
-        )
-    )
-
-    assert result["title"] == "さしすせそー①"
+    assert exc.value.status_code == 400
+    assert exc.value.detail == "Issue #5 はクローズ済みのため、MRを作成できません。新しいIssueを作成してください。"
+    assert created == []
 
 
 @pytest.fixture
@@ -144,7 +144,7 @@ def test_create_subtask_adopts_row_imported_by_sync(session_factory, monkeypatch
         return "issue-5-x", {"number": 11, "url": "u"}
 
     monkeypatch.setattr(creation, "_create_branch_and_draft_pr", fake_create)
-    monkeypatch.setattr(creation, "get_issue", lambda repo, number: {"title": "あいうえお"})
+    monkeypatch.setattr(creation, "get_issue", lambda repo, number: _issue("OPEN"))
 
     result = _create("かきくけこ")
 
