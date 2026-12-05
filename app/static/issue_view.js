@@ -147,7 +147,8 @@ async function fetchUnlistedIssue(number) {
   const response = await fetch(`/api/projects/${currentProjectId}/issues/${number}`);
   const detail = response.ok ? await response.json() : { number, title: `#${number}`, state: "CLOSED" };
   const subtasks = detail.subtasks || [];
-  return { number, title: detail.title, state: detail.state, url: detail.url, mr_counts: countMrs(subtasks) };
+  const mrCounts = withCloseCheckCounts(countMrs(subtasks), detail.close_checks || []);
+  return { number, title: detail.title, state: detail.state, url: detail.url, mr_counts: mrCounts };
 }
 
 /**
@@ -191,12 +192,12 @@ function updateIssueItemCounts(li, counts) {
 /**
  * Issue一覧のMR数を更新する
  *
- * Issue一覧をGitHubから再取得せず、表示中IssueのMR状態から数え直す。
+ * Issue一覧をGitHubから再取得せず、表示中IssueのMR状態・クローズ確認項目から数え直す。
  * 集計方法はIssue一覧APIと合わせる。
  */
 function updateIssueMrCounts(issueNumber, subtasks) {
   const li = document.querySelector(`.issue-item[data-number="${issueNumber}"]`);
-  if (li) updateIssueItemCounts(li, countMrs(subtasks));
+  if (li) updateIssueItemCounts(li, withCloseCheckCounts(countMrs(subtasks), currentCloseChecks));
 }
 
 /**
@@ -236,22 +237,32 @@ function countMrs(subtasks) {
  * Issueの閉じる・再開ボタンの表示を切り替える
  *
  * クローズ済の場合は再開ボタンにする。
- * マージ済MRが1個以上で未解決MRが無い場合はプライマリ色にする。
- * 未解決MRが残る場合はクローズできないため無効化する。
+ * マージ済MRが1個以上で、未解決MR・未チェックのクローズ確認項目が無い場合はプライマリ色にする。
+ * 未解決MR・未チェックのクローズ確認項目が残る場合はクローズできないため無効化する。
  * 見出しと一覧の行で共通に使う。
  */
 function applyIssueToggleState(button, isOpen, counts) {
-  const hasUnresolved = counts.unresolved > 0;
+  const blockedReason = isOpen ? issueCloseBlockedReason(counts) : "";
   button.textContent = isOpen ? "Close" : "ReOpen";
-  button.classList.toggle("primary", isOpen && counts.resolved > 0 && !hasUnresolved);
-  button.disabled = isOpen && hasUnresolved;
-  button.title = button.disabled ? "未解決のMRがあるため閉じられません" : "";
+  button.classList.toggle("primary", isOpen && counts.resolved > 0 && !blockedReason);
+  button.disabled = Boolean(blockedReason);
+  button.title = blockedReason;
+}
+
+/**
+ * Issueを閉じられない理由（閉じられる場合は空文字）
+ */
+function issueCloseBlockedReason(counts) {
+  if (counts.unresolved > 0) return "未解決のMRがあるため閉じられません";
+  if (counts.unchecked_close_checks > 0) return "未チェックのクローズ確認項目があるため閉じられません";
+  return "";
 }
 
 function updateIssueToggleButton() {
   const button = document.getElementById("issue-toggle-button");
   if (!button) return;
-  applyIssueToggleState(button, currentIssueState === "OPEN", countMrs(currentSubtasks));
+  const counts = withCloseCheckCounts(countMrs(currentSubtasks), currentCloseChecks);
+  applyIssueToggleState(button, currentIssueState === "OPEN", counts);
 }
 
 function onClickIssueToggle() {
@@ -266,13 +277,10 @@ function onClickIssueToggle() {
  * 表示中Issueの場合は見出しに結果を表示し、それ以外は失敗時のみ通知する。
  * 成否に関わらず一覧を再取得してボタンの状態を戻す。
  * 一覧の再取得が終わるまで更新中を表示する。
- * 閉じる時は、MRに未チェックの確認項目があれば確認文に警告を添える。
  */
 async function toggleIssue(number, isOpen, button) {
   const verb = isOpen ? "閉じ" : "再開し";
-  const warning = isOpen ? await fetchUncheckedReviewPointsWarning(currentProjectId, number) : "";
-  const question = `Issue #${number} を${verb}ますか？`;
-  if (!confirm(warning ? `${warning}\n${question}` : question)) return;
+  if (!confirm(`Issue #${number} を${verb}ますか？`)) return;
   await runBusyAction(async () => {
     await postIssueToggle(number, isOpen, button, verb);
     await reloadIssues();
@@ -391,12 +399,15 @@ async function fetchIssueDetail(number) {
 /**
  * Issue内容の組み立て
  *
- * 取得済みの番号・タイトル・状態・URLに、DB上のMR一覧を合わせる。
+ * 取得済みの番号・タイトル・状態・URLに、DB上のMR一覧・クローズ確認項目を合わせる。
  * GitHubへは問い合わせない。
  */
 async function fetchIssueContent(issue) {
-  const subtasks = await fetchIssueSubtasks(currentProjectId, issue.number);
-  return { ...toIssueSummary(issue), subtasks };
+  const [subtasks, closeChecks] = await Promise.all([
+    fetchIssueSubtasks(currentProjectId, issue.number),
+    fetchIssueCloseChecks(currentProjectId, issue.number),
+  ]);
+  return { ...toIssueSummary(issue), subtasks, close_checks: closeChecks };
 }
 
 function toIssueSummary(issue) {
@@ -431,10 +442,11 @@ async function refreshIssueDetail() {
 }
 
 /**
- * Issue内容（見出し・MR作成フォーム・MR一覧）の描画
+ * Issue内容（見出し・MR作成フォーム・MR一覧・クローズ確認）の描画
  */
 function renderIssueDetail(issue) {
   currentSubtasks = issue.subtasks;
+  currentCloseChecks = issue.close_checks || [];
   currentIssueTitle = issue.title;
   currentIssueUrl = issue.url;
   updateIssueMrCounts(issue.number, issue.subtasks);
@@ -458,4 +470,5 @@ function renderIssueDetail(issue) {
     (title) => saveIssueTitle(issue.number, title)
   );
   renderSubtaskList();
+  renderCloseChecks();
 }

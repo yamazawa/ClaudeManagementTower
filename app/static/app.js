@@ -29,6 +29,7 @@ function clearIssueSelection() {
   currentIssueTitle = null;
   currentIssueUrl = null;
   currentSubtasks = [];
+  currentCloseChecks = [];
   currentSelectedSubtaskId = null;
   highlightSelectedIssue();
   document.getElementById("issue-heading").textContent = "Issue";
