@@ -31,7 +31,13 @@ from core.job_queue import (
 from core.models import ExecutionJob, Project, Subtask
 from core.rate_limits import blocked_until, is_rate_limit_error, record_rate_limit
 from core.reports import save_report
-from core.review_points import load_review_points, save_review_points
+from core.issue_close_checks import (
+    apply_close_check_changes,
+    build_close_checks_prompt,
+    close_checks_file_stamp,
+    list_close_checks,
+    load_close_check_changes,
+)
 from worker.heartbeat import run_with_heartbeat
 from worker.time_limit import ClaudeTimeoutError, run_with_time_limit
 
@@ -71,6 +77,25 @@ def _run_claude_for_job(
     )
 
 
+def _build_job_prompt(subtask: Subtask, worktree_path: str) -> str:
+    """実装指示に添付ファイルの対応表とIssueのクローズ確認項目を付け加える"""
+    prompt = build_instruction_prompt(subtask.instruction, list_attachments(worktree_path))
+    with SessionLocal() as session:
+        checks = list_close_checks(session, subtask.project_id, subtask.github_issue_number)
+    return f"{prompt}\n\n{build_close_checks_prompt(checks)}"
+
+
+def _save_close_checks(job_id: int, subtask: Subtask, worktree_path: str, stamp_before: int | None) -> None:
+    """今回の実行で出力された確認項目の変更をIssueに反映する
+
+    ファイルが更新されていない場合は、前回の実行の出力とみなして反映しない。
+    """
+    if close_checks_file_stamp(worktree_path) in (None, stamp_before):
+        return
+    changes = load_close_check_changes(worktree_path)
+    apply_close_check_changes(subtask.project_id, subtask.github_issue_number, job_id, changes)
+
+
 def _finalize_success(
     job_id: int, subtask: Subtask, project: Project, worktree_path: str, result_text: str
 ) -> tuple[str, str | None]:
@@ -81,8 +106,6 @@ def _finalize_success(
     html_path = save_report(job_id, worktree_path, summary=result_text or "")
     if html_path is None:
         record_event(job_id, event_type="warning", content=".claude-tower/report.htmlが見つからない")
-    else:
-        save_review_points(job_id, load_review_points(worktree_path))
 
     if not subtask.github_pr_number:
         return ExecutionJobStatus.SUCCEEDED, None
@@ -105,12 +128,14 @@ def _execute_job(job_id: int, subtask: Subtask, project: Project) -> None:
     append_instruction_history(worktree_path, subtask.instruction)
     push_branch(worktree_path, subtask.branch_name)
 
-    prompt = build_instruction_prompt(subtask.instruction, list_attachments(worktree_path))
+    prompt = _build_job_prompt(subtask, worktree_path)
+    close_checks_stamp = close_checks_file_stamp(worktree_path)
     session_id, result_text = _run_claude_for_job(job_id, worktree_path, prompt, resume)
     with SessionLocal() as session:
         db_job = session.get(ExecutionJob, job_id)
         db_job.claude_session_id = session_id
         session.commit()
+    _save_close_checks(job_id, subtask, worktree_path, close_checks_stamp)
     status, error_message = _finalize_success(job_id, subtask, project, worktree_path, result_text or "")
     finish_job(job_id, status=status, exit_code=0, error_message=error_message)
     logger.info("job %s 完了(%s): %s", job_id, status, result_text)

@@ -167,8 +167,8 @@ def test_get_issues_includes_mr_counts(session_factory, monkeypatch):
     issues = projects.get_issues(1)
 
     assert [i["mr_counts"] for i in issues] == [
-        {"resolved": 2, "unresolved": 2, "total": 4},
-        {"resolved": 0, "unresolved": 0, "total": 0},
+        {"resolved": 2, "unresolved": 2, "total": 4, "unchecked_close_checks": 0},
+        {"resolved": 0, "unresolved": 0, "total": 0, "unchecked_close_checks": 0},
     ]
 
 
@@ -181,14 +181,16 @@ def test_get_mr_counts_returns_db_counts(session_factory, monkeypatch):
     _add_subtasks(session_factory, 7, ["canceled"])
 
     assert projects.get_mr_counts(1) == {
-        5: {"resolved": 1, "unresolved": 1, "total": 2}
+        5: {"resolved": 1, "unresolved": 1, "total": 2, "unchecked_close_checks": 0}
     }
 
 
 def test_mr_counts_treat_deployed_as_resolved(session_factory):
     _add_subtasks(session_factory, 5, ["merged", "deployed", "draft"])
 
-    assert projects.get_mr_counts(1)[5] == {"resolved": 2, "unresolved": 1, "total": 3}
+    assert projects.get_mr_counts(1)[5] == {
+        "resolved": 2, "unresolved": 1, "total": 3, "unchecked_close_checks": 0
+    }
 
 
 def test_get_issues_passes_state_filter_to_github(session_factory, monkeypatch):

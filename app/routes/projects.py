@@ -26,7 +26,12 @@ from core.merge_queue import latest_merge_summary
 from core.models import ExecutionJob, Project, Report, Subtask
 from core.mr_naming import compose_mr_title, split_mr_title
 from core.repo_catalog import describe_repo
-from core.review_points import count_unchecked_review_points
+from core.issue_close_checks import (
+    count_unchecked_close_checks,
+    list_close_checks,
+    set_close_check_checked,
+    unchecked_counts_by_issue,
+)
 from core.repo_setup import (
     RepoSetupError,
     RepoValidationError,
@@ -42,7 +47,7 @@ UNRESOLVED_LIFECYCLE_STATES = LifecycleState.OPEN_STATES
 RESOLVED_LIFECYCLE_STATES = LifecycleState.MERGED_STATES
 # Issue一覧のMR数から除外するlifecycle_state（マージされずクローズ）
 UNCOUNTED_LIFECYCLE_STATE = LifecycleState.CANCELED
-EMPTY_MR_COUNTS = {"resolved": 0, "unresolved": 0, "total": 0}
+EMPTY_MR_COUNTS = {"resolved": 0, "unresolved": 0, "total": 0, "unchecked_close_checks": 0}
 # Issue一覧で本日クローズされたIssueのみを返すステータス
 ISSUE_STATE_CLOSED_TODAY = "closed_today"
 
@@ -160,10 +165,10 @@ def get_mr_counts(project_id: int):
 
 
 def _mr_counts_by_issue(session, project_id: int) -> dict[int, dict]:
-    """Issueごとの解決済MR数・未解決MR数・MR総数
+    """Issueごとの解決済MR数・未解決MR数・MR総数・未チェックのクローズ確認項目数
 
     マージされずクローズされたMRはいずれにも数えない。
-    未解決MR数は一覧の閉じるボタンの活性判定に使う。
+    未解決MR数・未チェックのクローズ確認項目数は、一覧の閉じるボタンの活性判定に使う。
     """
     rows = (
         session.query(
@@ -177,8 +182,14 @@ def _mr_counts_by_issue(session, project_id: int) -> dict[int, dict]:
         .group_by(Subtask.github_issue_number)
         .all()
     )
+    unchecked = unchecked_counts_by_issue(session, project_id)
     return {
-        number: {"resolved": resolved, "unresolved": unresolved, "total": total}
+        number: {
+            "resolved": resolved,
+            "unresolved": unresolved,
+            "total": total,
+            "unchecked_close_checks": unchecked.get(number, 0),
+        }
         for number, resolved, unresolved, total in rows
     }
 
@@ -308,6 +319,7 @@ def get_issue_detail(project_id: int, number: int):
         project = get_project_or_404(session, project_id)
         issue = get_issue(project.github_repo, number)
         issue["subtasks"] = _subtask_summaries(session, project, number)
+        issue["close_checks"] = list_close_checks(session, project.id, number)
         return issue
 
 
@@ -315,7 +327,7 @@ def get_issue_detail(project_id: int, number: int):
 def close_project_issue(project_id: int, number: int):
     """Issueをクローズする
 
-    未解決（Draft・Resolved）のMRが残っている場合は拒否する。
+    未解決（Draft・Resolved）のMR、未チェックのクローズ確認項目が残っている場合は拒否する。
     """
     with SessionLocal() as session:
         project = get_project_or_404(session, project_id)
@@ -327,6 +339,8 @@ def close_project_issue(project_id: int, number: int):
         )
         if unresolved:
             raise HTTPException(status_code=409, detail=messages.UNRESOLVED_MR_REMAINS)
+        if count_unchecked_close_checks(session, project.id, number):
+            raise HTTPException(status_code=409, detail=messages.UNCHECKED_CLOSE_CHECKS_REMAIN)
         try:
             close_issue(project.github_repo, number)
         except GitHubClientError as exc:
@@ -334,12 +348,26 @@ def close_project_issue(project_id: int, number: int):
         return {"number": number, "state": "CLOSED"}
 
 
-@router.get("/{project_id}/issues/{number}/unchecked-review-points")
-def get_issue_unchecked_review_points(project_id: int, number: int):
-    """Issueクローズ前の確認用に、MRの未チェックの確認項目数を返す"""
+@router.get("/{project_id}/issues/{number}/close-checks")
+def get_issue_close_checks(project_id: int, number: int):
+    """Issueのクローズ確認項目を返す（GitHubへは問い合わせない）"""
     with SessionLocal() as session:
         project = get_project_or_404(session, project_id)
-        return {"count": count_unchecked_review_points(session, project.id, number)}
+        return list_close_checks(session, project.id, number)
+
+
+class CloseCheckRequest(BaseModel):
+    checked: bool
+
+
+@router.put("/{project_id}/issues/{number}/close-checks/{check_id}")
+def put_issue_close_check(project_id: int, number: int, check_id: int, payload: CloseCheckRequest):
+    with SessionLocal() as session:
+        project = get_project_or_404(session, project_id)
+        check = set_close_check_checked(session, project.id, number, check_id, payload.checked)
+        if check is None:
+            raise HTTPException(status_code=404, detail=messages.CLOSE_CHECK_NOT_FOUND)
+        return check
 
 
 @router.post("/{project_id}/issues/{number}/reopen")

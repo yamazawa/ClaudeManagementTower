@@ -815,6 +815,7 @@ Issue名・入力欄・作成ボタンは折り返さず1行に並べる。
 .repo-item-panel[hidden],
 #issue-list-placeholder[hidden],
 #subtask-panel[hidden],
+#close-check-block[hidden],
 section[hidden] {
   display: none;
 }
@@ -1371,29 +1372,21 @@ h2 {
   border-radius: 6px;
 }
 
-.review-points {
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
+/* Issueのクローズ確認項目
 
-.review-points h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.review-points ul {
+MR一覧の下に、チェックボックスと文言を1項目1行で並べる。
+*/
+.close-checks {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.review-points li + li {
+.close-checks li + li {
   margin-top: 4px;
 }
 
-.review-points label {
+.close-checks label {
   display: flex;
   gap: 6px;
   align-items: flex-start;
@@ -1401,7 +1394,7 @@ h2 {
   line-height: 1.5;
 }
 
-.review-points input {
+.close-checks input {
   margin-top: 3px;
   flex-shrink: 0;
 }

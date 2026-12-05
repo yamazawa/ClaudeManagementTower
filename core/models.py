@@ -167,18 +167,20 @@ class Report(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
-class ReviewPoint(Base):
-    """実行レポートのレビュー時の確認項目
+class IssueCloseCheck(Base):
+    """Issueのクローズ確認項目
 
-    レポートとは別にClaudeが出力した項目を保存し、MR内容にチェックボックスで表示する。
-    positionは表示順、checkedは利用者が確認済みにしたかを表す。
+    MRの実行時にClaudeが出力した確認項目を、Issueに紐づけて保存する。
+    全項目をチェックするまでIssueをクローズできない。
+    job_idは項目を追加したジョブ、checkedは利用者が確認済みにしたかを表す。
     """
 
-    __tablename__ = "review_points"
+    __tablename__ = "issue_close_checks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    issue_number: Mapped[int]
     job_id: Mapped[int] = mapped_column(ForeignKey("execution_jobs.id"))
-    position: Mapped[int]
     text: Mapped[str]
     checked: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=_now)
