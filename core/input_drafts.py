@@ -17,7 +17,6 @@ class DraftKind(StrEnum):
 
     MR = "mr"
     CLI = "cli"
-    IDEA = "idea"
 
 
 # 下書きの最大文字数

@@ -13,7 +13,6 @@ from core.db import SessionLocal, init_db
 from core.execution_events import record_event
 from core.git_client import append_instruction_history, push_branch
 from core.github_client import GitHubClientError, mark_pr_ready
-from core.idea_queue import claim_next_idea_job, recover_stale_idea_jobs
 from core.lifecycle import LifecycleState
 from core.logging_config import configure_logging
 from core.job_queue import (
@@ -34,7 +33,6 @@ from core.rate_limits import blocked_until, is_rate_limit_error, record_rate_lim
 from core.reports import save_report
 from core.review_points import load_review_points, save_review_points
 from worker.heartbeat import run_with_heartbeat
-from worker.idea_runner import process_idea_job
 from worker.time_limit import ClaudeTimeoutError, run_with_time_limit
 
 # python -m worker.main で起動すると__name__が__main__になるため、名前を固定する
@@ -173,10 +171,6 @@ def _cleanup_stale_records() -> None:
     if recovered:
         logger.warning("要確認にしたジョブ: %s", recovered)
 
-    recovered_ideas = recover_stale_idea_jobs(settings.job_stale_timeout_seconds)
-    if recovered_ideas:
-        logger.warning("要確認にしたアイデア出しジョブ: %s", recovered_ideas)
-
     removed_workers = cleanup_stale_workers(settings.worker_offline_timeout_seconds)
     if removed_workers:
         logger.info("削除したオフラインワーカー行: %s", removed_workers)
@@ -245,20 +239,15 @@ def _run_iteration(worker_id: int) -> bool:
 def _process_next_job(worker_id: int) -> bool:
     """待機中のジョブを1件実行する
 
-    実装のジョブを優先し、無ければアイデア出しジョブを実行する。
     実行するジョブが無い場合・利用上限中の場合はFalseを返す。
     """
     if _is_rate_limited():
         return False
     job = claim_next_job(worker_id)
-    if job is not None:
-        process_job(job, worker_id)
-        return True
-    idea_job = claim_next_idea_job(worker_id)
-    if idea_job is not None:
-        process_idea_job(idea_job, worker_id)
-        return True
-    return False
+    if job is None:
+        return False
+    process_job(job, worker_id)
+    return True
 
 
 def main() -> None:

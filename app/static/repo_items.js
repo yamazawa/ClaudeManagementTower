@@ -1,21 +1,21 @@
 /**
- * リポジトリの項目（Issue・CLI・Idea）のタブ
+ * リポジトリの項目（Issue・CLI）のタブ
  *
  * タブの切替はヘッダーのボタンで行い、リポジトリのペインには選択中のタブの一覧のみ表示する。
- * CLI・Ideaのタブは、Issueと同じ作成フォーム・一覧（Open・Closeのフィルタ）で項目を扱う。
- * CLI・Ideaのタブの表示中は、Issue内容・MR内容のペインの代わりに項目の内容のペインを表示する。
+ * CLIのタブは、Issueと同じ作成フォーム・一覧（Open・Closeのフィルタ）で項目を扱う。
+ * CLIのタブの表示中は、Issue内容・MR内容のペインの代わりに項目の内容のペインを表示する。
  * 項目の内容のペインは、項目を選択していない間は表示しない。
  */
 
 // タブの種類
-const REPO_ITEM_TABS = { issue: "issue", cli: "cli", idea: "idea" };
+const REPO_ITEM_TABS = { issue: "issue", cli: "cli" };
 // 項目のOpen・Close（core/repo_items.pyのItemStateと合わせる）
 const REPO_ITEM_STATES = { open: "open", closed: "closed" };
-// CLI・Ideaのタブの表示中に隠すペイン（Issue内容・MR内容）
+// CLIのタブの表示中に隠すペイン（Issue内容・MR内容）
 const REPO_ITEM_ISSUE_SECTION_IDS = ["subtask-list", "subtask-detail"];
 const REPO_ITEM_DETAIL_SECTION_ID = "repo-item-detail";
 
-// CLI・Ideaの項目の種類ごとの定義
+// CLIの項目の種類ごとの定義
 const REPO_ITEM_KINDS = {
   [REPO_ITEM_TABS.cli]: {
     label: "CLI",
@@ -25,15 +25,6 @@ const REPO_ITEM_KINDS = {
     meta: (item) => cliItemMeta(item),
     show: (item, container) => showCliItem(item, container),
     hide: () => hideCliItem(),
-  },
-  [REPO_ITEM_TABS.idea]: {
-    label: "Idea",
-    listUrl: (projectId, state) => `/api/projects/${projectId}/idea-sessions?state=${state}`,
-    createUrl: "/api/idea-sessions",
-    itemUrl: (id) => `/api/idea-sessions/${id}`,
-    meta: (item) => ideaItemMeta(item),
-    show: (item, container) => showIdeaItem(item, container),
-    hide: () => hideIdeaItem(),
   },
 };
 
@@ -49,9 +40,9 @@ const REPO_ITEM_MESSAGES = {
 
 let currentRepoItemTab = REPO_ITEM_TABS.issue;
 // 種類ごとの選択中の項目（未選択はnull）
-const selectedRepoItems = { [REPO_ITEM_TABS.cli]: null, [REPO_ITEM_TABS.idea]: null };
+const selectedRepoItems = { [REPO_ITEM_TABS.cli]: null };
 // 種類ごとの一覧の取得要求の通番（後発の要求があれば、先発の取得結果で表示を上書きしない）
-const repoItemListRequestIds = { [REPO_ITEM_TABS.cli]: 0, [REPO_ITEM_TABS.idea]: 0 };
+const repoItemListRequestIds = { [REPO_ITEM_TABS.cli]: 0 };
 
 function isRepoItemKind(tab) {
   return tab in REPO_ITEM_KINDS;
@@ -70,7 +61,7 @@ function isSectionHiddenByTab(sectionId) {
  * タブを切り替える
  *
  * 表示中のタブの対象のペインのみ表示する。
- * CLI・Ideaのタブでは、MRステータスフィルタの選択を外してMR内容の聞き取りを止め、一覧を取得し直す。
+ * CLIのタブでは、MRステータスフィルタの選択を外してMR内容の聞き取りを止め、一覧を取得し直す。
  */
 function selectRepoItemTab(tab) {
   currentRepoItemTab = tab;
@@ -86,7 +77,7 @@ function selectRepoItemTab(tab) {
 }
 
 /**
- * リポジトリの切り替え時に、CLI・Ideaの選択を外す
+ * リポジトリの切り替え時に、CLIの選択を外す
  */
 function clearRepoItemSelection() {
   Object.keys(selectedRepoItems).forEach((kind) => (selectedRepoItems[kind] = null));
@@ -97,7 +88,7 @@ function clearRepoItemSelection() {
 }
 
 /**
- * リポジトリの表示時に、表示中のタブがCLI・Ideaであれば一覧を取得し直す
+ * リポジトリの表示時に、表示中のタブがCLIであれば一覧を取得し直す
  */
 function onRepoItemProjectShown() {
   if (isRepoItemKind(currentRepoItemTab)) reloadRepoItems(currentRepoItemTab);
@@ -197,7 +188,7 @@ function selectRepoItem(kind, item) {
 /**
  * 項目の内容のペインの描画
  *
- * CLI・Ideaのタブで項目を選択中の場合のみ表示する。
+ * CLIのタブで項目を選択中の場合のみ表示する。
  * 見出しはMR内容と同様に、種別・クリックで編集できるタイトル・閉じるボタンを並べる。
  */
 function renderRepoItemDetail() {

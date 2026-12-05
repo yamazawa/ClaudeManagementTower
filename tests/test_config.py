@@ -6,4 +6,3 @@ def test_settings_default_values():
     assert settings.github_target_repo == "yamazawa/ClaudeManagementTower"
     assert settings.worker_count == 3
     assert settings.job_max_runtime_seconds == 7200
-    assert settings.idea_job_max_runtime_seconds == 1800

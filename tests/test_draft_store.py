@@ -114,10 +114,10 @@ def test_server_draft_overrides_initial_value():
 
 
 def test_initial_value_is_kept_without_draft():
-    result = run([_bind()], kind="idea", id=7, initial="前回の観点")
+    result = run([_bind()], kind="cli", id=7, initial="前回の発言")
 
-    assert result["values"] == ["前回の観点"]
-    assert result["requests"][0]["url"] == "/api/drafts/idea/7"
+    assert result["values"] == ["前回の発言"]
+    assert result["requests"][0]["url"] == "/api/drafts/cli/7"
 
 
 def test_typing_is_saved_once_after_pause():

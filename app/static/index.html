@@ -16,7 +16,6 @@
     <div id="repo-item-switch" class="repo-item-switch" role="group" aria-label="リポジトリの項目の切替">
       <button type="button" class="repo-item-switch-button" data-kind="issue" aria-pressed="true">Issue</button>
       <button type="button" class="repo-item-switch-button" data-kind="cli" aria-pressed="false">CLI</button>
-      <button type="button" class="repo-item-switch-button" data-kind="idea" aria-pressed="false">Idea</button>
     </div>
     <div id="mr-status-filter" role="group" aria-label="MRステータスでの絞り込み"></div>
     <button type="button" id="deploy-button" class="header-deploy-button">Deploy</button>
@@ -79,25 +78,6 @@
           <ul id="cli-list-items" class="repo-item-list"></ul>
         </div>
       </div>
-      <div id="idea-panel" class="repo-item-panel" data-kind="idea" hidden>
-        <div class="fold-block collapsed">
-          <h3 class="section-heading section-heading-top fold-heading">Idea作成<button type="button" class="expander" aria-expanded="false" aria-label="作成欄の開閉"></button></h3>
-          <form id="idea-create-form" class="repo-item-create-form">
-            <input type="text" name="title" placeholder="タイトル" maxlength="200" required />
-            <button type="submit">Create</button>
-            <p id="idea-create-status" class="repo-item-create-status empty"></p>
-          </form>
-        </div>
-        <div class="fold-block">
-          <h3 class="section-heading fold-heading">Idea一覧<button type="button" class="expander" aria-expanded="true" aria-label="一覧の開閉"></button>
-            <select id="idea-filter" class="heading-filter" aria-label="Idea一覧の表示フィルタ">
-              <option value="open" selected>Open</option>
-              <option value="closed">Close</option>
-            </select>
-          </h3>
-          <ul id="idea-list-items" class="repo-item-list"></ul>
-        </div>
-      </div>
     </div>
   </section>
   </div>
@@ -139,7 +119,7 @@
       <p class="empty">一覧からMRを選択してください。</p>
     </div>
   </section>
-  <section id="repo-item-detail" aria-label="CLI・Ideaの内容" hidden>
+  <section id="repo-item-detail" aria-label="CLIの内容" hidden>
     <div class="section-title-row">
       <h2 id="repo-item-heading" class="title-heading"></h2>
     </div>
@@ -215,7 +195,6 @@
 <script src="/static/voice_input_control.js"></script>
 <script src="/static/cli_voice.js"></script>
 <script src="/static/cli_view.js"></script>
-<script src="/static/idea_view.js"></script>
 <script src="/static/repo_items.js"></script>
 <script src="/static/project_create.js"></script>
 <script src="/static/list_row_limit.js"></script>

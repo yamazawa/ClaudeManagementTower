@@ -29,8 +29,6 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 # 列定義はcore/models.pyのモデル定義（型・NULL可否・既定値・外部キー）と一致させる。
 # 列の削除・型変更・テーブルの作り直し・データ移行はここで行わず、人間に事前確認する。
 ADDED_COLUMNS = [
-    ("idea_jobs", "focus", "VARCHAR NOT NULL DEFAULT ''"),
-    ("idea_jobs", "idea_session_id", "INTEGER REFERENCES idea_sessions(id)"),
     ("cli_sessions", "title", "VARCHAR NOT NULL DEFAULT ''"),
     ("cli_sessions", "state", "VARCHAR NOT NULL DEFAULT 'open'"),
     ("cli_created_mrs", "after_message_id", "INTEGER REFERENCES cli_messages(id)"),

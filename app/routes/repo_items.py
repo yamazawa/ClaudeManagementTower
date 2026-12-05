@@ -1,4 +1,4 @@
-"""CLI・Ideaタブの項目のAPIで共通の定義"""
+"""CLIタブの項目のAPIで共通の定義"""
 
 from collections.abc import Iterator
 from contextlib import contextmanager

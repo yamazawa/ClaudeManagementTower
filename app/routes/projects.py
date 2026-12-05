@@ -191,7 +191,7 @@ def _count_in(states: tuple[str, ...]):
 def create_project_issue(project_id: int, payload: CreateIssueRequest):
     """Issueを作成する
 
-    作成処理は画面・アイデアマン・CLIタブで共通の処理を使う。
+    作成処理は画面・CLIタブで共通の処理を使う。
     """
     with SessionLocal() as session:
         project = get_project_or_404(session, project_id)
@@ -207,7 +207,7 @@ def create_project_issue(project_id: int, payload: CreateIssueRequest):
 def create_project_issue_with_mr(project_id: int, payload: CreateIssueRequest, background_tasks: BackgroundTasks):
     """IssueとMRを作成する
 
-    作成処理は画面・アイデアマン・CLIタブで共通の処理を使う。
+    作成処理は画面・CLIタブで共通の処理を使う。
     PR本文へのIssue番号の記載は、応答を待たせないよう応答後に行う。
     MR作成のみ失敗した場合は、mr_errorに理由を返す。
     """

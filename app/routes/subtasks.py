@@ -51,7 +51,7 @@ class CreateSubtaskRequest(BaseModel):
 def create_subtask(payload: CreateSubtaskRequest):
     """既存IssueにMRを作成する
 
-    作成処理は画面・アイデアマン・CLIタブで共通の処理を使う。
+    作成処理は画面・CLIタブで共通の処理を使う。
     """
     with SessionLocal() as session:
         project = get_project_or_404(session, payload.project_id)

@@ -14,7 +14,6 @@ class Settings(BaseSettings):
     job_stale_timeout_seconds: int = 60
     # Claudeが応答しなくなった場合にワーカーを解放するための上限
     job_max_runtime_seconds: int = 7200
-    idea_job_max_runtime_seconds: int = 1800
     worker_offline_timeout_seconds: int = 30
     worker_respawn_delay_seconds: float = 5.0
     database_path: str = "claude_tower.db"
@@ -27,8 +26,6 @@ class Settings(BaseSettings):
     self_repo: str = "yamazawa/ClaudeManagementTower"
     claude_credentials_path: str = ""
     claude_usage_refresh_interval_seconds: float = 300.0
-    idea_max_proposals: int = 5
-    idea_history_limit: int = 10
     claude_shared_root: str = "C:/git"
     rate_limit_retry_delay_seconds: int = 600
     issue_list_cache_ttl_seconds: float = 45.0
