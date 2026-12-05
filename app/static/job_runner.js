@@ -17,6 +17,8 @@ async function executeSubtask(subtask) {
     setJobStatusText(statusEl, "指示内容を入力してください");
     return;
   }
+  // 音声入力の文が手で直されていれば辞書への追加を提案する（実行は止めない）
+  proposeVoiceInputCorrections(mrVoiceControl);
   setSubtaskBusy(subtask.id, true);
   setJobStatusText(statusEl, "実行待ち...", JOB_STATUS_CLASS.active);
 

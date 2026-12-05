@@ -87,6 +87,20 @@ function setCliVoiceEnabled(open) {
 }
 
 /**
+ * 送信時に、音声入力の文が手で直されていれば辞書への追加を提案する（送信は止めない）
+ */
+function proposeCliVoiceCorrections() {
+  proposeVoiceInputCorrections(cliVoice?.control);
+}
+
+/**
+ * 送信して入力欄を空にした時に、手直しの確認のための記録を捨てる
+ */
+function resetCliVoiceCorrections() {
+  resetVoiceInputCorrections(cliVoice?.control);
+}
+
+/**
  * 新しく受け取った発言を読み上げる
  *
  * 読み上げがONの時、Claudeの応答文のみを読み上げる。

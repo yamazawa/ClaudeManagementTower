@@ -196,11 +196,13 @@ async function onSubmitCliView(event) {
   const input = document.getElementById("cli-view-input");
   const text = input.value.trim();
   if (!state || !text || !isCliItemOpen(state) || state.status === CLI_SESSION_STATUS.running) return;
+  proposeCliVoiceCorrections();
   setCliViewStatus(CLI_SESSION_STATUS.running);
   try {
     await settleDraft(DRAFT_KINDS.cli, state.item.id);
     await postCliMessage(state.item.id, text, unsentCliAttachmentIds(state));
     input.value = "";
+    resetCliVoiceCorrections();
     markDraftSent(DRAFT_KINDS.cli, state.item.id, "");
     state.attachmentForm.reload();
   } catch (error) {
