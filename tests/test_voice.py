@@ -1,5 +1,7 @@
 """音声入力・読み上げの部品（app/static/voice_input.js・voice_output.js・voice_input_control.js・voice_dictionary.js）のテスト
 
+手直しの検出（voice_correction.js）と辞書への追加の提案はtest_voice_correction.pyで確認する。
+
 Node.jsで部品を実行し、ブラウザのAPIは偽物に置き換えて確認する。
 Node.jsが無い環境ではスキップする。
 """
@@ -223,7 +225,9 @@ var fetch = async (url, init) => {
   return { ok: true, json: async () => ({ entries: dictionaryEntries }) };
 };
 var Event = class { constructor(type, init) { this.type = type; this.bubbles = Boolean(init?.bubbles); } };
-var elements = { mic: new FakeElement(), "mic-dictionary": new FakeElement(), status: new FakeElement() };
+var elements = {
+  mic: new FakeElement(), "mic-dictionary": new FakeElement(), status: new FakeElement(), "status-corrections": new FakeElement(),
+};
 var document = { getElementById: (id) => elements[id] || null };
 var beforeStart = 0;
 var control = createVoiceInputControl({ ids: { mic: "mic", status: "status" }, onBeforeStart: () => (beforeStart += 1) });
@@ -231,7 +235,7 @@ var textarea = new FakeTextarea("abc");
 setupVoiceInputControl(control, textarea);
 """
 
-CONTROL_SCRIPTS = ["voice_input.js", "voice_dictionary.js", "voice_input_control.js"]
+CONTROL_SCRIPTS = ["voice_input.js", "voice_dictionary.js", "voice_correction.js", "voice_input_control.js"]
 
 
 def test_voice_input_control_toggles_mic_and_status():

@@ -439,9 +439,10 @@ function renderSubtaskActions(s) {
  *
  * マイクボタンは実行ボタン等の並びの外に置き、操作ボタンの描画し直しで消えないようにする。
  * 読み上げは行わない。
+ * 音声入力の文の手直しは、実行時と入力欄から離れた時（下書きの保存時）に確認し、辞書への追加を提案する。
  */
 function setupMrVoiceInput(subtaskId) {
-  mrVoiceControl ??= createVoiceInputControl({ ids: MR_VOICE_IDS });
+  mrVoiceControl ??= createVoiceInputControl({ ids: MR_VOICE_IDS, proposeOnBlur: true });
   setupVoiceInputControl(mrVoiceControl, document.getElementById(`instruction-${subtaskId}`));
 }
 

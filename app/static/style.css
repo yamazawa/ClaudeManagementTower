@@ -1558,6 +1558,42 @@ MR一覧の下に、チェックボックスと文言を1項目1行で並べる�
   display: none;
 }
 
+/* 音声入力の手直しからの、辞書への追加の提案 */
+.voice-corrections {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.voice-corrections[hidden] {
+  display: none;
+}
+
+.voice-correction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-muted, transparent);
+}
+
+.voice-correction-text {
+  overflow-wrap: anywhere;
+}
+
+.voice-correction-error {
+  color: var(--warning);
+}
+
+.voice-correction-note {
+  margin: 0;
+  color: var(--muted);
+}
+
 /* 画像添付のサムネイル（縦横比を保って枠内に収める） */
 .attachment-thumbnail {
   display: block;
