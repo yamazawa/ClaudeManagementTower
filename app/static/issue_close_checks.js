@@ -1,87 +1,89 @@
 /**
- * 実行レポートのレビュー時の確認項目
+ * Issueのクローズ確認項目
  *
- * レポートはスクリプト不可のiframeで表示するため、確認項目はレポートの外（先頭）に描画する。
- * チェック状態はサーバーに保存し、Issueを閉じる時の確認に使う。
+ * MRの実行時にClaudeが出力した確認項目を、Issue内容のMR一覧の下にチェックボックス付きで表示する。
+ * チェック状態はサーバーに保存し、全項目をチェックするまでIssueを閉じられない。
  */
 
-const REVIEW_POINTS_HEADING = "レビュー時の確認ポイント";
-const REVIEW_POINT_SAVE_FAILED = "チェック状態の保存に失敗しました";
-const UNCHECKED_REVIEW_POINTS_WARNING = (count) =>
-  `MRに未チェックの確認項目が${count}件あります。`;
+const CLOSE_CHECK_SAVE_FAILED = "チェック状態の保存に失敗しました";
 
-function reviewPointsUrl(jobId) {
-  return `/api/jobs/${jobId}/review-points`;
-}
-
-async function fetchReviewPoints(jobId) {
-  const response = await fetch(reviewPointsUrl(jobId));
-  return response.ok ? response.json() : [];
+function closeChecksUrl(projectId, issueNumber) {
+  return `/api/projects/${projectId}/issues/${issueNumber}/close-checks`;
 }
 
 /**
- * 確認項目を取得してチェックボックス付きで描画する
+ * DB上のクローズ確認項目の取得（GitHubへは問い合わせない）
+ */
+async function fetchIssueCloseChecks(projectId, issueNumber) {
+  const response = await fetch(closeChecksUrl(projectId, issueNumber));
+  if (!response.ok) throw new Error(`クローズ確認項目の取得に失敗しました: ${response.status}`);
+  return response.json();
+}
+
+function countUncheckedCloseChecks(checks) {
+  return checks.filter((c) => !c.checked).length;
+}
+
+/**
+ * MR数の集計に未チェックのクローズ確認項目数を加える
+ */
+function withCloseCheckCounts(counts, checks) {
+  return { ...counts, unchecked_close_checks: countUncheckedCloseChecks(checks) };
+}
+
+/**
+ * 表示中Issueのクローズ確認項目を描画する
  *
  * 項目が無い場合は欄ごと隠す。
  */
-async function showReviewPoints(jobId, subtaskId) {
-  const container = document.querySelector(`.review-points[data-subtask-id="${subtaskId}"]`);
-  if (!container) return;
-  const points = await fetchReviewPoints(jobId);
-  container.hidden = points.length === 0;
-  container.innerHTML = renderReviewPointsHtml(points);
+function renderCloseChecks() {
+  const block = document.getElementById("close-check-block");
+  const container = document.getElementById("close-check-container");
+  if (!block || !container) return;
+  block.hidden = currentCloseChecks.length === 0;
+  container.innerHTML = `<ul class="close-checks">${currentCloseChecks.map(renderCloseCheckItem).join("")}</ul>`;
+  const issueNumber = currentIssueNumber;
   container
     .querySelectorAll("input[type=checkbox]")
-    .forEach((box) => box.addEventListener("change", () => onChangeReviewPoint(jobId, box)));
+    .forEach((box) => box.addEventListener("change", () => onChangeCloseCheck(issueNumber, box)));
 }
 
-function renderReviewPointsHtml(points) {
-  const items = points
-    .map(
-      (p) => `<li><label>
-        <input type="checkbox" data-point-id="${p.id}" ${p.checked ? "checked" : ""}>
-        <span>${escapeHtml(p.text)}</span>
-      </label></li>`
-    )
-    .join("");
-  return `<h3>${REVIEW_POINTS_HEADING}</h3><ul>${items}</ul>`;
+function renderCloseCheckItem(check) {
+  return `<li><label>
+    <input type="checkbox" data-check-id="${check.id}" ${check.checked ? "checked" : ""}>
+    <span>${escapeHtml(check.text)}</span>
+  </label></li>`;
 }
 
 /**
- * チェック状態を保存する（失敗時はチェックを戻して通知する）
+ * チェック状態を保存し、Issueの閉じるボタンに反映する
+ *
+ * 失敗時はチェックを戻して通知する。
  */
-async function onChangeReviewPoint(jobId, box) {
+async function onChangeCloseCheck(issueNumber, box) {
   const checked = box.checked;
+  const checkId = Number(box.dataset.checkId);
   box.disabled = true;
   try {
-    const response = await fetch(`${reviewPointsUrl(jobId)}/${box.dataset.pointId}`, {
+    const response = await fetch(`${closeChecksUrl(currentProjectId, issueNumber)}/${checkId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ checked }),
     });
     if (!response.ok) throw new Error(response.statusText);
+    applyCloseCheckState(issueNumber, checkId, checked);
   } catch (error) {
     box.checked = !checked;
-    alert(REVIEW_POINT_SAVE_FAILED);
+    alert(CLOSE_CHECK_SAVE_FAILED);
   } finally {
     box.disabled = false;
   }
 }
 
-/**
- * Issueを閉じる前の確認文に添える、未チェックの確認項目の警告文を返す
- *
- * 取得に失敗した場合は警告なしとする（クローズ自体はサーバー側の条件で判定する）。
- */
-async function fetchUncheckedReviewPointsWarning(projectId, issueNumber) {
-  try {
-    const response = await fetch(
-      `/api/projects/${projectId}/issues/${issueNumber}/unchecked-review-points`
-    );
-    if (!response.ok) return "";
-    const { count } = await response.json();
-    return count > 0 ? UNCHECKED_REVIEW_POINTS_WARNING(count) : "";
-  } catch (error) {
-    return "";
-  }
+function applyCloseCheckState(issueNumber, checkId, checked) {
+  if (issueNumber !== currentIssueNumber) return;
+  const check = currentCloseChecks.find((c) => c.id === checkId);
+  if (check) check.checked = checked;
+  updateIssueMrCounts(issueNumber, currentSubtasks);
+  updateIssueToggleButton();
 }

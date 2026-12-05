@@ -11,6 +11,7 @@ let currentIssueState = null;
 let currentIssueTitle = null;
 let currentIssueUrl = null;
 let currentSubtasks = [];
+let currentCloseChecks = [];
 // Issue一覧に表示中のIssue（番号→番号・タイトル・状態・URL）
 const listedIssues = new Map();
 let currentSelectedSubtaskId = null;
