@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>実行レポート：音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー①</title>
+<title>実行レポート：音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー手直しからの辞書追加の提案</title>
 <style>
 body { font-family: sans-serif; margin: 24px; line-height: 1.6; color: #222; }
 h1 { font-size: 1.4em; } h2 { font-size: 1.15em; border-bottom: 1px solid #ccc; margin-top: 28px; }
@@ -13,81 +13,105 @@ code { background: #f3f3f3; padding: 1px 4px; word-break: break-all; }
 </style>
 </head>
 <body>
-<h1>実行レポート：音声入力の誤変換を置き換え辞書で直すー①</h1>
+<h1>実行レポート：手直しからの辞書追加の提案</h1>
 
 <h2>1. 残課題、リスク</h2>
 <ul>
-<li>実機のマイクでの聞き取り・置き換えは未確認です（人間が確認する前提）。<br>
+<li>実機のマイクでの確認はしていません（人間が確認する前提）。<br>
 確認手順は6章に記載しました。</li>
 <li>FastAPIの実起動・ブラウザでの画面確認はしていません。<br>
-起動時にPR同期等の常駐処理が動き、稼働中の環境に影響し得るためです。<br>
-APIは関数の直接呼び出し、画面部品はNode.jsで偽のDOMを使って確認しました。</li>
-<li>稼働中のDBには、本MR反映後の初回起動で辞書テーブルが作られ、初期値の2組が入ります。</li>
-<li>大文字小文字を区別しない比較は、Python（casefold）とJavaScript（toLowerCase・正規表現のiu）で行います。<br>
-英字以外の特殊な文字では、重複判定と置き換えの一致がまれにずれる可能性があります。</li>
-<li>Issue名にある「手直しから辞書の追加を提案する」は本MR（①）の対象外です。</li>
+画面部品はNode.jsで偽のDOMを使って確認しました。</li>
+<li>候補は文字単位の差分による推定です。<br>
+漢字・カタカナ・英数字の語は、語の途中の手直しを語全体に広げます（「課」→「議」ではなく「課題」→「議題」）。<br>
+そのため、漢字が続く文で1字だけ直すと、隣の語まで含んだ長めの候補になることがあります（最大20文字で打ち切り）。<br>
+ひらがなは助詞を巻き込むため広げず、ひらがなの語の一部だけを直した場合は短い候補になります。</li>
+<li>前回の確認以降の入力欄の変化はすべて手直しとみなします。<br>
+下書きの読み直し等で入力欄の内容が丸ごと入れ替わると、まれに意図しない候補が出る可能性があります。<br>
+長さの上限と「無視」で実害は小さいと判断しました。</li>
+<li>MR内容は「実行時」に加え、入力欄から離れた時（下書きを保存する時）にも確認します。<br>
+マイクボタン等を押した時にも提案が出ることがあります。</li>
+<li>「無視」した組はブラウザごとのlocalStorageに保存するため、端末間では共有されません。</li>
 </ul>
 
 <h2>2. 対象Issue・サブタスク・ブランチ</h2>
 <table>
-<tr><th>Issue</th><td>音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案する（Issue番号は未採番）</td></tr>
-<tr><th>サブタスク</th><td>音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー①</td></tr>
-<tr><th>ブランチ</th><td><code>issue-new-9b860e97-subtask-1</code></td></tr>
+<tr><th>Issue</th><td>#307 音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案する</td></tr>
+<tr><th>サブタスク</th><td>音声入力の誤変換を置き換え辞書で直し、手直しから辞書の追加を提案するー手直しからの辞書追加の提案（PR #309）</td></tr>
+<tr><th>ブランチ</th><td><code>issue-307-subtask-2</code></td></tr>
 </table>
 
 <h2>3. 実装結果の要約</h2>
 <p class="ok">成功</p>
-<p>置き換え辞書のDB保存・API・画面での置き換え・管理ダイアログを追加しました。<br>
-既存テストと追加テストは全て通っています（661件）。</p>
+<p>作業開始時にmasterを取り込み、①の辞書部品（<code>voice_dictionary.js</code>）とAPI（<code>/api/voice-dictionary</code>）があることを確認してから実装しました。<br>
+音声入力で追記した文を位置とともに記録し、送信時・実行時に手直しを文字単位の差分で検出します。<br>
+置き換わった部分を「『異臭』→『Issue』を辞書に追加しますか」の形で入力欄の近くに提案し、「追加」「無視」を選べます。<br>
+既存テストを含む全691件のテストが通りました。</p>
 
 <h2>4. 実施した変更と主な変更ファイル</h2>
 <table>
-<tr><th>No.</th><th class="narrow-hide">ファイル</th><th>変更</th></tr>
-<tr><td>1</td><td class="narrow-hide"><code>core/models.py</code></td><td>辞書の組のテーブル<code>voice_dictionary_entries</code>を追加</td></tr>
-<tr><td>2</td><td class="narrow-hide"><code>core/voice_dictionary.py</code>（新規）</td><td>一覧・追加・更新・削除・初期値投入と、空・重複・未存在の例外</td></tr>
-<tr><td>3</td><td class="narrow-hide"><code>core/db.py</code></td><td>新規作成したテーブルにのみ初期値を投入する<code>SEEDED_TABLES</code>を追加</td></tr>
-<tr><td>4</td><td class="narrow-hide"><code>app/routes/voice_dictionary.py</code>（新規）</td><td><code>/api/voice-dictionary</code>のGET・POST・PUT・DELETE（空400・重複409・未存在404）</td></tr>
-<tr><td>5</td><td class="narrow-hide"><code>app/routes/error_messages.py</code>・<code>app/main.py</code></td><td>エラー文言の追加とルーターの登録</td></tr>
-<tr><td>6</td><td class="narrow-hide"><code>app/static/voice_dictionary.js</code>（新規）</td><td>置き換え処理・辞書の取得とキャッシュ・管理ダイアログの操作</td></tr>
-<tr><td>7</td><td class="narrow-hide"><code>app/static/voice_input_control.js</code></td><td>確定文・途中結果への置き換えの適用、マイクボタンの隣に「辞書」ボタン</td></tr>
-<tr><td>8</td><td class="narrow-hide"><code>app/static/index.html</code>・<code>style.css</code></td><td>管理ダイアログの追加とスタイル、スクリプトの読み込み</td></tr>
-<tr><td>9</td><td class="narrow-hide"><code>tests/test_voice_dictionary.py</code>（新規）・<code>tests/test_voice.py</code></td><td>API・保存処理・置き換え・画面部品のテスト</td></tr>
+<tr><th class="narrow-hide">ファイル</th><th>変更内容</th></tr>
+<tr><td class="narrow-hide"><code>app/static/voice_correction.js</code>（新規）</td><td>手直しの検出部品（純粋な関数のみ）。<br>
+文字単位の差分（先頭・末尾の一致を除いて最長共通部分列）、音声入力の範囲の位置の写し替え、候補の取り出し・絞り込み・提案の入れ替えを行う。<br>
+調整値（候補の最大長20文字、まとめる間隔1文字、差分の表の上限、語の文字の種類）はファイル先頭の定数。</td></tr>
+<tr><td class="narrow-hide"><code>app/static/voice_input_control.js</code></td><td>追記した文と位置の記録、手直しの確認（<code>proposeVoiceInputCorrections</code>）、提案の表示・「追加」（①の辞書APIにPOST後、辞書を取り直す）・「無視」（localStorageに保存）。<br>
+提案の最大表示数3件・文言・保存キーはファイル先頭の定数。<br>
+状態表示の下に提案の表示先を追加。</td></tr>
+<tr><td class="narrow-hide"><code>app/static/cli_voice.js</code>・<code>cli_view.js</code></td><td>CLIタブの送信時に提案し、送信後に記録を捨てる。</td></tr>
+<tr><td class="narrow-hide"><code>app/static/job_runner.js</code>・<code>subtask_view.js</code></td><td>MR内容の実行時と、入力欄から離れた時（下書きの保存時）に提案する。</td></tr>
+<tr><td class="narrow-hide"><code>app/static/index.html</code>・<code>style.css</code></td><td>部品の読み込みと提案の見た目。</td></tr>
+<tr><td class="narrow-hide"><code>tests/test_voice_correction.py</code>（新規）・<code>tests/test_voice.py</code></td><td>検出部品と提案の操作のテストを追加。偽の画面に提案の表示先を追加。</td></tr>
 </table>
-<p>コミットは3つです（サーバー側／置き換えの適用／管理ダイアログ）。</p>
 
 <h2>5. 自律判断した事項・採用理由・前提</h2>
 <table>
-<tr><th>No.</th><th>判断</th><th>理由・前提</th></tr>
-<tr><td>1</td><td>初期値は<code>init_db</code>の実行前に無かったテーブルにのみ投入する</td><td>既存テーブルには投入しないため、削除した初期値が再投入されない。</td></tr>
-<tr><td>2</td><td>重複判定は英字の大文字小文字を区別しない</td><td>置き換えが大文字小文字を区別しないため、「Mr」と「mr」の両方があると片方が効かなくなる。</td></tr>
-<tr><td>3</td><td>誤変換の文字列は前後の空白を除いて保存する</td><td>入力時の余分な空白による一致漏れを防ぐ。空白のみは空として400にする。</td></tr>
-<tr><td>4</td><td>正しい文字列は空を許可する</td><td>「えーと」等の不要語を消す用途に使える。</td></tr>
-<tr><td>5</td><td>存在しない組の更新・削除は404</td><td>指示に無いが、既存APIの作法に合わせた。</td></tr>
-<tr><td>6</td><td>置き換えは長い順に並べた1つの正規表現で、1回の走査で行う</td><td>同じ位置では長い組が優先され、置き換え後の文字列を別の組が再度壊さない。</td></tr>
-<tr><td>7</td><td>辞書は入力欄の表示時（<code>setupVoiceInputControl</code>）に初回のみ取得し、管理ダイアログを開いた時・変更時に取り直す</td><td>「画面の表示時に取得してキャッシュし、編集時に取り直す」の指示に沿う。取得失敗時は前の辞書のまま使う。</td></tr>
-<tr><td>8</td><td>「辞書」ボタンは<code>renderVoiceMicButtonHtml</code>がマイクボタンと並べて出力する</td><td>CLIタブ・MR内容の両方で同じ位置・同じ操作になる。呼び出し側の変更が不要。</td></tr>
-<tr><td>9</td><td>「辞書」ボタンを押すと聞き取りを止める</td><td>ダイアログ操作中に裏の入力欄へ追記されるのを防ぐ。</td></tr>
-<tr><td>10</td><td>一覧の各行は常に編集可能な入力欄とし、保存・削除ボタンを置く（削除は確認あり）</td><td>編集モード切り替えを省いて操作を簡単にする。Enterで保存・追加もできる。</td></tr>
-<tr><td>11</td><td>マイクが使えない状態（未対応・MR編集不可）でも「辞書」ボタンは有効のまま</td><td>辞書の編集は入力欄の状態と無関係なため。</td></tr>
-<tr><td>12</td><td>Node.jsのテスト実行部品をPromiseの解決を待つように変更</td><td>辞書の取得（非同期）を含む動作をテストするため。既存テストの結果は変わらない。</td></tr>
+<tr><th>判断</th><th>理由・前提</th></tr>
+<tr><td>masterの取り込みでの<code>.claude-tower/subtask.md</code>の衝突は、本MRの内容を採用</td><td>本MRの指示内容を記録したファイルのため。</td></tr>
+<tr><td>記録は「追記直後の入力欄全体（基準）」と「基準上の音声入力の範囲」で持つ</td><td>追記位置より前を手で編集すると位置がずれるため、入力欄全体の差分で範囲を写し替える。<br>
+音声入力の範囲内の置き換えだけを候補にし、手入力した部分の修正は提案しない。</td></tr>
+<tr><td>音声入力の合間に直した分は保留し、次の確認時にまとめて提案</td><td>提案は送信・実行時に出す指示のため。<br>
+保留しないと、次の音声入力で基準が進み手直しを見落とす。</td></tr>
+<tr><td>一度確認した手直しは、直した後の内容を新しい基準にする</td><td>同じ手直しを何度も提案しないため。</td></tr>
+<tr><td>語の途中の置き換えを、英数字・漢字・カタカナの語の切れ目まで広げる</td><td>「Mr」→「MR」が「r」→「R」、「課題」→「議題」が「課」→「議」になり、辞書に入れると無関係な箇所まで置き換えてしまうため。<br>
+ひらがなは助詞を含めてしまうため広げない。</td></tr>
+<tr><td>間の一致した文字が1文字以下で、その文字が語の文字の場合のみ置き換えをまとめる</td><td>「まーじ」→「マージ」を1つの候補にするため。<br>
+助詞を挟む「異臭の回発」→「Issueの開発」は別々の候補にする。</td></tr>
+<tr><td>空白だけの置き換えも候補にしない</td><td>辞書に入れても意味がないため（「空でない」の条件を空白を除いて判定）。</td></tr>
+<tr><td>「既に辞書にある組」は、直す前の文字列が辞書にあれば（大文字小文字を区別せず）除く</td><td>①のAPIは同じ誤変換の文字列を2つ登録できない（409）ため、正しい文字列が違っても追加できない。</td></tr>
+<tr><td>MR内容の「保存時」は、入力欄から離れた時（下書きをすぐ保存する時）とした</td><td>MR内容に保存ボタンは無く、下書きは入力が止まると自動保存される。<br>
+入力が止まるたびだと直している途中で提案が出るため、入力欄から離れた時に限定した。CLIタブは指示どおり送信時のみ。</td></tr>
+<tr><td>提案は同時に最大3件、新しい提案を先頭に置き古いものを消す。提案は項目を切り替えても残す</td><td>辞書は全項目で共通のため、項目をまたいでも提案は有効。</td></tr>
+<tr><td>「無視」した組はlocalStorageに最大200組保存</td><td>指示で許可されており、DB変更を伴わないため。</td></tr>
 </table>
 
 <h2>6. 実行したテストと結果</h2>
+<table>
+<tr><th>テスト</th><th>結果</th></tr>
+<tr><td><code>./.venv/Scripts/python.exe -m pytest -q</code>（全体）</td><td class="ok">691件成功</td></tr>
+<tr><td><code>tests/test_voice_correction.py</code>（新規28件。Node.jsで実行）</td><td class="ok">成功</td></tr>
+<tr><td><code>node --check</code>（cli_voice.js・cli_view.js・job_runner.js・subtask_view.js）</td><td class="ok">構文エラーなし</td></tr>
+</table>
+<p>新規テストでは以下を確認しました。</p>
 <ul>
-<li><code>./.venv/Scripts/python.exe -m pytest -q</code>：<span class="ok">661 passed</span></li>
-<li>追加：<code>tests/test_voice_dictionary.py</code>（12件）、<code>tests/test_voice.py</code>（10件追加）</li>
-<li><code>node --check</code>で変更したJSの構文を確認</li>
-<li>FastAPIの実起動・ブラウザ確認・実機マイク確認は未実施（1章参照）</li>
+<li>置き換えの検出、複数の置き換え、語の切れ目までの拡張、間隔の短い置き換えのまとめ</li>
+<li>追記だけ・削除だけ・空白だけ・長すぎる変更・音声入力の範囲外の変更は候補にしないこと</li>
+<li>辞書に登録済み・無視した組を除くこと、提案の最大数と入れ替え</li>
+<li>音声入力の合間の手直しの保留、カーソル位置への追記後の追跡、同じ手直しを再提案しないこと</li>
+<li>「追加」で辞書APIに登録し辞書を取り直すこと、失敗時は理由を表示して提案を残すこと、「無視」の保存</li>
 </ul>
-<h3>実機での確認手順（人間が実施）</h3>
+
+<h3>実機での確認手順（人間が行う）</h3>
 <ol>
-<li>本MRを反映して管理塔を再起動する。</li>
-<li>CLIタブで項目を開き、マイクボタンの隣に「辞書」ボタンがあることを確認する。</li>
-<li>「辞書」を押し、初期値「異臭→Issue」「Mr→MR」が表示されることを確認する。</li>
-<li>組を追加・編集・削除し、空欄は400、既存と大文字小文字違いの重複は409の文言が出ることを確認する。</li>
-<li>マイクで「いしゅう」「えむあーる」等と話し、途中結果の表示と入力欄の追記が置き換わることを確認する。</li>
-<li>IssueタブのMR内容でも、同じ「辞書」ボタンで同じダイアログが開き、聞き取り結果が置き換わることを確認する。</li>
-<li>ダイアログで編集した直後の聞き取りに、編集後の辞書が使われることを確認する。</li>
+<li>本ブランチを反映して管理塔を起動し、Chrome等の音声入力に対応したブラウザで開く。</li>
+<li>CLIタブで項目を開き、「音声入力」を押して辞書に無い誤変換が出る文を話す（例：「かいはつを進める」が「回発を進める」と出る等）。<br>
+「聞き取り停止」を押す。</li>
+<li>入力欄の誤変換を手で直し（例：「回発」→「開発」）、送信する。</li>
+<li>送信は通常どおり行われ、入力欄の下に「『回発』→『開発』を辞書に追加しますか」と「追加」「無視」が出ることを確認する。</li>
+<li>「追加」を押し、「辞書に追加しました」と表示され、「辞書」ボタンの管理ダイアログに組が増えていることを確認する。<br>
+再度同じ語を話し、自動で置き換わることを確認する。</li>
+<li>別の手直しで提案を出し、「無視」を押す。同じ手直しをもう一度して送信し、提案が出ないことを確認する。</li>
+<li>手入力した部分だけを直して送信した場合、提案が出ないことを確認する。</li>
+<li>IssueタブでMRを開き、MR内容の指示入力欄で同様に音声入力・手直しをし、入力欄の外をクリックした時または「実行」時に提案が出ることを確認する（実行は止まらないこと）。</li>
+<li>提案が4件以上になる操作をし、表示が3件までで古い提案が消えることを確認する。</li>
 </ol>
 </body>
 </html>
